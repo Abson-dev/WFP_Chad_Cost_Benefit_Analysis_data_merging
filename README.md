@@ -42,7 +42,8 @@ flowchart LR
     raw["10 raw SPSS files"] --> rmd["Rmds 01 to 11<br/>rename and recode"]
     wb["Harmonisation workbook<br/>217 variables x 10 rounds"] --> rmd
     rmd --> mods["9 module files"]
-    rmd -.-> nut["MAD and MDDW<br/>not merged"]
+    raw --> d26["Script 26<br/>diet records linked<br/>by survey form"]
+    d26 --> nut["Child and women's diet<br/>2 person-level files"]
     mods --> clean["Do-file 12<br/>duplicates, place names"]
     clean --> merge["Do-file 12<br/>1:1 merge on ID"]
     merge --> scores["Do-file 12<br/>indicators"]
@@ -145,12 +146,12 @@ The merged file has no sampling weights. Figures describe the households surveye
 | Markets | `30_WFP_Chad_Markets_data.Rmd` | R7 to R10 | 8,950 | Yes, 2026 |
 | More accountability questions | `31_WFP_Chad_Accountability_data.Rmd` | R6 to R10 | 10,218 | Yes, 2026 |
 | Additions to earlier modules | `32_WFP_Chad_Additions_data.Rmd` | Various | 17,254 | Yes, 2026 |
-| Child diet (MAD) | `09_WFP_Chad_MAD_data.Rmd` | R6 to R10 | One row per child | No |
-| Women's diet (MDDW) | `10_WFP_Chad_MDDW_data.Rmd` | R6 to R10 | One row per woman | No |
+| Child diet (MAD) | `merge/26_WFP_Chad_link_diet.R` | R6 to R10 | 2,197 children aged 6 to 23 months | Separate file, 2026 |
+| Women's diet (MDDW) | `merge/26_WFP_Chad_link_diet.R` | R6 to R10 | 6,452 women aged 15 to 49 | Separate file, 2026 |
 
 Households: households with at least one answer in the module. The 2026 modules hold only what can be matched across rounds; questions asked in one round, or in forms too different to compare, are left for the round-level files. Each module's Rmd explains its recoding, and [`harmonization/Chad_Harmonization_extension.xlsx`](harmonization/Chad_Harmonization_extension.xlsx) maps their 305 variables.
 
-MAD and MDDW are left out: in R6 to R9 the household file combines several survey forms that each number households from 1, and the repeat files lost the form identifier, so a child or woman can match several households.
+MAD and MDDW hold one row per person, so they are kept as two person-level files next to the merged file, with the household `ID` and `ROUND`: `WFP_Chad_diet_children_6-23m.dta` and `WFP_Chad_diet_women_15-49.dta`. Each row also carries the WHO 2021 indicators of child feeding (MDD, MMF, MMFF, MAD) or FAO's MDD-W. In R6 to R9 the household file stacks 2 to 4 survey forms that each number households from 1, and the repeat files lost the form identifier, so Rmds 09 and 10 matched a child or woman to several households. `merge/26_WFP_Chad_link_diet.R` pairs each block of a repeat file with the form whose households have as many records as they reported, then links each record to one household. 20 records of R6 have no household and are left out. 91% to 98% of households have the number of records they reported, against 98% in R10, which has one form and needs no pairing. The files stay out of the Dataverse release until reviewed.
 
 ## Known issues
 
@@ -212,7 +213,7 @@ You need the source files, R, and Stata.
 1. **Set the folders.** The paths are written into the code, so change them on your computer: `dir_input_data` and `dir_output_data` at the top of each Rmd, and `global input_data` and `global output_data` in each do-file.
 2. **Build the modules.** Knit the Rmds in `harmonization/`, in order. They overwrite the module files in `dir_output_data`. They need `haven`, `labelled`, `tidyverse`, `Hmisc`, `gtsummary`, `readxl`, `foreign`, `sjPlot`, `sjmisc`, `sjlabelled`, `stringr`, `expss` and `plyr`.
 3. **Merge.** From the `merge/` folder, run `12_WFP_Chad_CBA_data_preparation.do`, then `13_WFP_Chad_OriginalAssistenciesVariables.do`. Do-file 12 also needs the Cadre Harmonisé workbook in its data folder, and writes `RCS_table.xlsx` to Stata's working directory. The workbook now holds the rCSI fix and do-file 12 the FCS fix, so do-files 14 and 15 are needed only to fix a file built before them.
-4. **Add the 2026 modules.** Knit Rmds 16 to 34, then run do-files `16_WFP_Chad_add_new_modules.do`, `17_WFP_Chad_add_more_modules.do`, `18_WFP_Chad_add_protection_debt.do`, `19_WFP_Chad_add_cohesion_adaptation.do` `20_WFP_Chad_add_recovery_effects_markets.do`, then, after the costs (`21_WFP_Chad_add_costs.do`, see `costs/`), `22_WFP_Chad_add_crops_food_sources.do`, then `Rscript merge/23_WFP_Chad_fix_coping_ABI.R` and `23_WFP_Chad_fix_coping_ABI.do`, then `Rscript merge/24_WFP_Chad_add_dropped_variables.R` and `24_WFP_Chad_add_dropped_variables.do`, and last `Rscript merge/25_WFP_Chad_fix_education_activity.R` and `25_WFP_Chad_fix_education_activity.do`. They read `Chad_Harmonization_extension.xlsx` from the input folder, and save new files without `replace`: delete or rename an existing output first.
+4. **Add the 2026 modules.** Knit Rmds 16 to 34, then run do-files `16_WFP_Chad_add_new_modules.do`, `17_WFP_Chad_add_more_modules.do`, `18_WFP_Chad_add_protection_debt.do`, `19_WFP_Chad_add_cohesion_adaptation.do` `20_WFP_Chad_add_recovery_effects_markets.do`, then, after the costs (`21_WFP_Chad_add_costs.do`, see `costs/`), `22_WFP_Chad_add_crops_food_sources.do`, then `Rscript merge/23_WFP_Chad_fix_coping_ABI.R` and `23_WFP_Chad_fix_coping_ABI.do`, then `Rscript merge/24_WFP_Chad_add_dropped_variables.R` and `24_WFP_Chad_add_dropped_variables.do`, then `Rscript merge/25_WFP_Chad_fix_education_activity.R` and `25_WFP_Chad_fix_education_activity.do`, and last `Rscript merge/26_WFP_Chad_link_diet.R`, which writes the two diet files and leaves the merged file unchanged. They read `Chad_Harmonization_extension.xlsx` from the input folder, and save new files without `replace`: delete or rename an existing output first.
 5. **Check.** Refresh the dashboard (below): it recomputes all checks from the new files. Its *Original vs merged* page compares every variable with WFP's raw files, round by round, and downloads as an Excel workbook.
 6. **Package.** From the repository's root, `Rscript deposit/prepare_dataverse_package.R` builds the Dataverse package next to the merged file.
 

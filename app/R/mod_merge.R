@@ -38,10 +38,13 @@ merge_ui <- function(id, d) {
       col_widths = c(6, 6),
       bslib::card(bslib::card_header("Cadre Harmonisé link: households by phase of their department"), plotly::plotlyOutput(ns("ch"), height = "320px"),
                   bslib::card_footer(class = "table-note", "Current-period phase of the department, joined on year, cycle and department code. 2018 uses the 2017 analysis.")),
-      bslib::card(bslib::card_header("Built but not merged"),
-                  htmltools::p(class = "small", "MAD (children) and MDDW (women) hold one row per person. In four rounds the household file combines several survey forms that each number households from 1, and the repeat files lost the form, so a child or woman can match several households. They are left out of the merge and the release. Rows in the raw repeat files and in the module files:"),
-                  reactable::reactableOutput(ns("nutrition")))
+      bslib::card(bslib::card_header("Child and women's diet: linked, kept as person-level files"),
+                  htmltools::p(class = "small", "MAD (children 6-23 months) and MDDW (women 15-49) hold one row per person. In four rounds the household file stacks several survey forms that each number households from 1, and the repeat files lost the form. merge/26_WFP_Chad_link_diet.R pairs each block of a repeat file with its form, by the households' reported counts, and links every record to one household. The two files carry the household ID and are not merged into the household file; they stay out of the release until reviewed."),
+                  reactable::reactableOutput(ns("nutrition")),
+                  bslib::card_footer(class = "table-note", "Count match: households with as many records as they reported. The 2023 Annual, a single form, is the benchmark. Rmds 09 and 10 matched records to several households: their row counts are kept for comparison."))
     ),
+    bslib::card(bslib::card_header("Diet indicators of the linked persons"), reactable::reactableOutput(ns("nutrition_ind")),
+                bslib::card_footer(class = "table-note", "Unweighted, over the children and women of the surveyed households. WHO and UNICEF 2021 (MDD of 8 groups, MMF, MAD) and FAO 2021 (MDD-W of 10 groups); \"don't know\" counts as no.")),
     bslib::card(full_screen = TRUE, bslib::card_header("All columns of the merged file"), reactable::reactableOutput(ns("columns")))
   )
 }
@@ -136,11 +139,27 @@ merge_server <- function(id, d) {
     output$nutrition <- reactable::renderReactable({
       n <- d$nutrition
       n$Round <- as.character(r$label[match(n$round_id, r$round_id)])
-      w <- tidyr::pivot_wider(n[, c("Round", "module", "raw_rows", "module_rows")], names_from = module, values_from = c(raw_rows, module_rows))
-      right <- function(name) reactable::colDef(align = "right", name = name, minWidth = 62, format = reactable::colFormat(separators = TRUE))
+      w <- tidyr::pivot_wider(n[, c("Round", "module", "raw_rows", "linked_rows", "pct_count_match", "module_rows")], names_from = module,
+                              values_from = c(raw_rows, linked_rows, pct_count_match, module_rows))
+      right <- function(name, digits = 0) reactable::colDef(align = "right", name = name, minWidth = 62, format = reactable::colFormat(separators = TRUE, digits = digits))
       reactable::reactable(as.data.frame(w), compact = TRUE, pagination = FALSE, sortable = FALSE, class = "dark-table",
-                           columns = list(Round = reactable::colDef(class = "cell-label", minWidth = 100), raw_rows_MAD = right("MAD raw"), module_rows_MAD = right("MAD module"),
-                                          raw_rows_MDDW = right("MDDW raw"), module_rows_MDDW = right("MDDW module")))
+                           columns = list(Round = reactable::colDef(class = "cell-label", minWidth = 100),
+                                          raw_rows_MAD = right("Children raw"), linked_rows_MAD = right("linked"), pct_count_match_MAD = right("count match %", 1),
+                                          module_rows_MAD = right("Rmd 09 rows"),
+                                          raw_rows_MDDW = right("Women raw"), linked_rows_MDDW = right("linked"), pct_count_match_MDDW = right("count match %", 1),
+                                          module_rows_MDDW = right("Rmd 10 rows")))
+    })
+
+    output$nutrition_ind <- reactable::renderReactable({
+      n <- d$nutrition_ind
+      n$Round <- as.character(r$label[match(n$round_id, r$round_id)])
+      w <- tidyr::pivot_wider(n[, c("Round", "label", "value")], names_from = label, values_from = value)
+      p <- tidyr::pivot_wider(n[, c("Round", "who", "persons")] |> dplyr::distinct(Round, who, .keep_all = TRUE), names_from = who, values_from = persons)
+      t <- as.data.frame(dplyr::left_join(p, w, by = "Round"))
+      cols <- list(Round = reactable::colDef(class = "cell-label", minWidth = 100))
+      for (k in setdiff(names(t), "Round")) cols[[k]] <- reactable::colDef(align = "right", minWidth = 90, name = if (k %in% n$label) paste(k, "(%)") else k,
+                                                                           format = reactable::colFormat(separators = TRUE, digits = if (k %in% n$label) 1 else 0))
+      reactable::reactable(t, compact = TRUE, pagination = FALSE, sortable = FALSE, class = "dark-table", columns = cols)
     })
 
     output$columns <- reactable::renderReactable({

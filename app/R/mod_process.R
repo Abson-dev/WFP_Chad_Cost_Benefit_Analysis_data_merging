@@ -13,7 +13,7 @@ PIPELINE_NODES <- function(d) {
     node("Rmds 16 to 32", "step", 2, "The same steps for shocks, assets and livestock, livelihoods, agriculture, expenditure, disability, education, migration, protection and accountability, debt, social cohesion, climate adaptation, shock impact and recovery, programme effects, markets, more accountability questions and additions to earlier modules, through the extension workbook."),
     do.call(rbind, lapply(seq_len(nrow(mods)), function(i) node(mods$label[i], if (mods$stage[i] == 2026) "module_new" else "module", 3,
                                                                  sprintf("%s From %s, %s rows.", mods$description[i], mods$rmd[i], fmt_int(st$using_rows[match(mods$module[i], st$module)]))))),
-    node("MAD · MDDW", "offmerge", 3, "Module files built by Rmds 09 and 10, with one row per person. Left out: in four rounds their link to households is ambiguous."),
+    node("MAD · MDDW", "offmerge", 3, "One row per child or woman. Rmds 09 and 10 matched records to several households; merge/26_WFP_Chad_link_diet.R rebuilds the link by pairing each block of the repeat files with its survey form, and writes two person-level files with the household ID, kept apart from the household file."),
     node("Do-file 12:\nclean", "step", 4, sprintf("Removes %d duplicate rows and %d refused interview from each module, then harmonises villages, departments and regions and attaches OCHA codes.", sum(r$duplicates_removed), sum(r$empty_removed))),
     node("Do-file 12:\nmerge 1:1 on ID", "merge", 5, sprintf("Merges the first 9 modules on ID, starting from the administrative file. Result: %s households. No household exists only in a later module.", fmt_int(d$manifest$households))),
     node("Do-file 12:\nscores", "step", 6, "Recomputes FCS and its groups, rCSI, maximum coping category, RCS and its groups on the pooled file. ABI comes from Rmd 07."),
@@ -93,14 +93,14 @@ process_server <- function(id, d) {
         htmltools::div(class = paste("domain-card", if (ok) "done" else "planned"),
                        htmltools::div(class = "d-flex justify-content-between gap-1 align-items-start",
                                       htmltools::strong(title),
-                                      if (!ok) pill("not merged", "#636466") else if (new) pill("added 2026", "#0A6EB4") else pill("merged", "#035537")),
+                                      if (!ok) pill("separate file", "#636466") else if (new) pill("added 2026", "#0A6EB4") else pill("merged", "#035537")),
                        htmltools::div(class = "small mt-1", txt),
                        htmltools::div(class = "issue-where mt-1", rmd))
       }
       htmltools::div(class = "domain-grid",
                      lapply(seq_len(nrow(m)), function(i) card(m$label[i], m$rmd[i], m$description[i], TRUE, m$stage[i] == 2026)),
-                     card("Child diet (MAD)", "09_WFP_Chad_MAD_data.Rmd", "Feeding of children aged 6 to 23 months. One row per child. Left out: the link to households is ambiguous in four rounds.", FALSE),
-                     card("Women's diet (MDDW)", "10_WFP_Chad_MDDW_data.Rmd", "Dietary diversity of women aged 15 to 49. One row per woman. Left out for the same reason.", FALSE))
+                     card("Child diet (MAD)", "26_WFP_Chad_link_diet.R", "Feeding of children aged 6 to 23 months, 2021 Annual to 2023 Annual. One row per child, linked to its household; a separate file, not merged into the household file.", FALSE),
+                     card("Women's diet (MDDW)", "26_WFP_Chad_link_diet.R", "Dietary diversity of women aged 15 to 49, 2021 Annual to 2023 Annual. One row per woman, linked to her household; a separate file.", FALSE))
     })
   })
 }

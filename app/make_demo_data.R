@@ -36,6 +36,8 @@ a$yes <- round(a$answered * a$yes_pct / 100); a$yes[is.na(a$yes)] <- 0
 a$dont_know <- round(a$answered * .04); a$no <- a$answered - a$yes - a$dont_know
 write(a, "assistance_by_round.csv")
 ar <- read("assistance_by_region.csv"); ar$yes_pct <- round(jitter_pct(ar$yes_pct, 10), 1); write(ar, "assistance_by_region.csv")
+ni <- read("nutrition_indicators.csv"); ni$value <- round(jitter_pct(ni$value, 6), 1); ni$persons <- round(jitter_rel(ni$persons)); write(ni, "nutrition_indicators.csv")
+nr <- read("nutrition_rows.csv"); nr$pct_count_match <- round(pmin(jitter_pct(nr$pct_count_match, 2), 100), 1); write(nr, "nutrition_rows.csv")
 
 l <- read("lcs_items.csv")
 for (k in c("merged_yes", "corrected_yes")) l[[k]] <- round(jitter_pct(l[[k]], 3), 1)

@@ -70,7 +70,7 @@ testServer(assistance_server, args = list(d = d, ref = ref), {
 
 section("Other pages")
 testServer(merge_server, args = list(d = d), {
-  ok("merge", { output$rows; output$flow; output$steps; output$modules; output$families; output$ch; output$places; output$nutrition; output$columns })
+  ok("merge", { output$rows; output$flow; output$steps; output$modules; output$families; output$ch; output$places; output$nutrition; output$nutrition_ind; output$columns })
 })
 testServer(validation_server, args = list(d = d), {
   for (s in c("", "fail", "warn", "pass")) { session$setInputs(status = s, sens = "lcs_ce", lcs_view = "merged_yes"); ok(sprintf("validation[%s]", s), output$checks) }
@@ -217,6 +217,16 @@ ok("original: step 25 restores education and income source", {
 })
 ok("original: do-file 25 changes no existing answer", stopifnot(d$checks$status[d$checks$check == "Do-file 25 only fills in lost answers"] == "pass"))
 ok("original: HHHSex recoded in R01 (1 Masculin -> 2)", stopifnot(any(oc$variable == "HHHSex" & oc$round_id == "R01" & oc$raw_code == 1 & oc$merged_code == 2)))
+ok("diet: step 26 links children and women in the 5 rounds, each record once", {
+  n <- d$nutrition
+  stopifnot(nrow(n) == 10, all(n$linked_rows <= n$raw_rows), all(n$linked_rows > 0), all(n$pct_count_match >= 85),
+            sum(n$linked_rows[n$round_id == "R10"]) == sum(n$raw_rows[n$round_id == "R10"]),
+            d$checks$status[d$checks$check == "Every linked child and woman belongs to a household of the merged file, once"] == "pass")
+})
+ok("diet: four indicators by round, shares between 0 and 100", {
+  ni <- d$nutrition_ind
+  stopifnot(setequal(ni$indicator, c("MDD", "MMF", "MAD", "MDDW")), nrow(ni) == 20, all(ni$value >= 0 & ni$value <= 100))
+})
 
 section("Column content")
 ok("crosswalk: label holds the SPSS label, not the round", stopifnot(!any(d$crosswalk$label %in% as.character(d$rounds$label))))

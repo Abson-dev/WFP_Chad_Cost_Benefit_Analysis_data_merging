@@ -83,6 +83,7 @@ load_app_data <- function(dir = app_data_dir()) {
     assistance_audit = rd("assistance_audit.csv"),
     assistance_documented = rd("assistance_documented_differences.csv"),
     nutrition = rd("nutrition_rows.csv"),
+    nutrition_ind = rd("nutrition_indicators.csv"),
     cost_recon = rd("cost_reconciliation.csv"),
     cost_category = rd("cost_by_category.csv"),
     cost_area = rd("cost_by_area.csv"),

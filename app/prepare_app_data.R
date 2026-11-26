@@ -597,12 +597,40 @@ nut_index <- vapply(c("Chad_ea_2021", "Chad_pdm_2022", "Chad_ea_2022", "Chad_pdm
   c(unique_index = !anyDuplicated(i), forms = length(unique(f)))
 }, c(unique_index = TRUE, forms = 0))
 bad_link <- colnames(nut_index)[!as.logical(nut_index["unique_index", ])]
-add_check("Merge", "MAD and MDDW module files have the rows of their raw repeat files", pass_if(!nrow(nut_more), "warn"), sprintf("%d of %d differ", nrow(nut_more), nrow(nutrition)), "0",
-          sprintf("In %s the household file combines %s survey forms, each numbering its households from 1, and the repeat files lost the form identifier. Children and women then match several households, which inflates the module files. Only 2023 Annual links cleanly.",
+add_check("Merge", "MAD and MDDW module files of Rmds 09 and 10 have the rows of their raw repeat files", pass_if(!nrow(nut_more), "warn"), sprintf("%d of %d differ", nrow(nut_more), nrow(nutrition)), "0",
+          sprintf("In %s the household file combines %s survey forms, each numbering its households from 1, and the repeat files lost the form identifier, so the Rmds match a child or woman to several households. Replaced by the linked files of merge/26_WFP_Chad_link_diet.R, checked below.",
                   rounds_txt(cfg_rounds$round_id[match(bad_link, cfg_rounds$dataset)]), paste(range(nut_index["forms", bad_link]), collapse = " to ")))
-add_check("Merge", "MAD and MDDW are in the merged file", pass_if(nut_in_final, "warn"), if (nut_in_final) "Yes" else "No", "Yes",
-          sprintf("Rmds 09 and 10 build them (%s child and %s woman rows), but they are left out of the merge and of the release until their link to households is rebuilt.",
-                  format(length(nut_mod$MAD), big.mark = ","), format(length(nut_mod$MDDW), big.mark = ",")))
+
+# The linked person-level files (merge/26_WFP_Chad_link_diet.R): one row per child or woman, with the household ID.
+DIET_FILES <- c(MAD = "WFP_Chad_diet_children_6-23m.dta", MDDW = "WFP_Chad_diet_women_15-49.dta")
+diet <- lapply(DIET_FILES, function(f) { z <- haven::zap_labels(haven::read_dta(file.path(DIR_MERGED, f))); z$ID <- as.character(z$ID); z$round_id <- cfg_rounds$round_id[match(z$ROUND, cfg_rounds$round)]; z })
+diet_link <- bind_rows(lapply(names(diet), function(m) diet[[m]] |> group_by(round_id) |>
+  summarise(linked_rows = n(), households = n_distinct(ID), pct_count_match = round(100 * mean(tapply(link_count_match, ID, `[`, 1)), 1)) |> mutate(module = m)))
+nutrition <- nutrition |> left_join(diet_link, by = c("module", "round_id")) |> mutate(unlinked_rows = raw_rows - linked_rows)
+nut_dup <- sum(vapply(names(diet), function(m) sum(duplicated(diet[[m]][, c("ID", "ROUND", if (m == "MAD") "child_no" else "woman_no")])), 0L))
+nut_orphan <- sum(vapply(diet, function(z) sum(!paste(z$ID, z$round_id) %in% paste(x$ID, x$round_id)), 0L))
+add_check("Merge", "Every linked child and woman belongs to a household of the merged file, once", pass_if(nut_dup == 0 && nut_orphan == 0),
+          sprintf("%d outside the merged file, %d repeated person numbers", nut_orphan, nut_dup), "0 and 0",
+          sprintf("%s children and %s women linked; %s raw records have no household of their index in the paired form and are left out. A wrong pairing of blocks and forms would give households two children or women with the same number.",
+                  format(nrow(diet$MAD), big.mark = ","), format(nrow(diet$MDDW), big.mark = ","), sum(nutrition$unlinked_rows)))
+low_match <- nutrition |> filter(pct_count_match < 90)
+add_check("Merge", "Linked diet records: households with as many records as they reported", pass_if(!nrow(low_match), "warn"),
+          sprintf("%.1f%% to %.1f%% by round", min(nutrition$pct_count_match), max(nutrition$pct_count_match)), "90% or more in every round",
+          sprintf("The benchmark is the 2023 Annual, a single form that links without pairing: %.1f%% of its households for children, %.1f%% for women. The rest of the gap is in the households' own counts.",
+                  nutrition$pct_count_match[nutrition$module == "MAD" & nutrition$round_id == "R10"], nutrition$pct_count_match[nutrition$module == "MDDW" & nutrition$round_id == "R10"]))
+add_check("Merge", "MAD and MDDW are kept as person-level files, apart from the household file", pass_if(!nut_in_final), if (nut_in_final) "In the merged file" else "Apart", "Apart",
+          "Decision of 26 November 2026: two person-level files with the household ID, next to the merged file. They stay out of the Dataverse release until reviewed.")
+# Diet indicators by round, over the linked persons (unweighted).
+DIET_IND <- data.frame(module = c("MAD", "MAD", "MAD", "MDDW"), indicator = c("MDD", "MMF", "MAD", "MDDW"),
+                       who = c(rep("Children 6-23 months", 3), "Women 15-49"),
+                       label = c("Minimum dietary diversity, children 6-23 months", "Minimum meal frequency, children 6-23 months",
+                                 "Minimum acceptable diet, children 6-23 months", "Minimum dietary diversity, women 15-49"))
+nutrition_ind <- bind_rows(lapply(seq_len(nrow(DIET_IND)), function(i) {
+  v <- DIET_IND$indicator[i]
+  diet[[DIET_IND$module[i]]] |> group_by(round_id) |>
+    summarise(persons = sum(!is.na(.data[[v]])), value = round(100 * mean(.data[[v]], na.rm = TRUE), 1)) |>
+    mutate(who = DIET_IND$who[i], indicator = v, label = DIET_IND$label[i])
+})) |> select(round_id, who, indicator, label, persons, value)
 
 # ---- Indicators ---------------------------------------------------------------------------------
 say("Indicators...")
@@ -804,8 +832,9 @@ inputs <- bind_rows(
                      "18_WFP_Chad_add_protection_debt.do", "19_WFP_Chad_add_cohesion_adaptation.do", "20_WFP_Chad_add_recovery_effects_markets.do",
                      "21_WFP_Chad_add_costs.do", "22_WFP_Chad_add_crops_food_sources.do", "23_WFP_Chad_fix_coping_ABI.do", "23_WFP_Chad_fix_coping_ABI.R",
                      "24_WFP_Chad_add_dropped_variables.do", "24_WFP_Chad_add_dropped_variables.R",
-                     "25_WFP_Chad_fix_education_activity.do", "25_WFP_Chad_fix_education_activity.R"),
+                     "25_WFP_Chad_fix_education_activity.do", "25_WFP_Chad_fix_education_activity.R", "26_WFP_Chad_link_diet.R"),
                    function(f) hash_row(file.path(REPO, "merge", f), "Merge code"))),
+  bind_rows(lapply(DIET_FILES, function(f) hash_row(file.path(DIR_MERGED, f), "Linked diet file (person level)"))),
   bind_rows(lapply(c("prepare_cost_data.R", "prepare_community_costs.R", "prepare_household_costs.R", "prepare_household_cost_module.R",
                      "household_unit_costs.csv", "exchange_rates.csv", "department_crosswalk.csv", "activity_categories.csv", "cost_variables.csv"),
                    function(f) hash_row(file.path(REPO, "costs", f), "Cost code and rules"))))
@@ -917,6 +946,7 @@ write_out(assist_region, "assistance_by_region.csv")
 write_out(assist_audit, "assistance_audit.csv")
 write_out(doc_diff, "assistance_documented_differences.csv")
 write_out(nutrition, "nutrition_rows.csv")
+write_out(nutrition_ind, "nutrition_indicators.csv")
 write_out(final_cols, "merged_columns.csv")
 write_out(final_cov, "merged_column_coverage.csv")
 write_out(variable_values, "variable_values.csv")
