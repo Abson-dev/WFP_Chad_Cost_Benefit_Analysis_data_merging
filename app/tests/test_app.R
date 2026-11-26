@@ -249,7 +249,7 @@ ok("attention: serious point on a round with a known defect", { rid <- d$flags$r
 ok("attention: uncertain coping codes of 2019 Annual are a point to watch", stopifnot(any(vapply(attention_points(d, "R02", "m"), function(p) p$level == "watch" && grepl("Livelihood coping", p$title), TRUE))))
 
 section("Figures against an independent recomputation from the merged file")
-merged_path <- file.path(Sys.getenv("WFP_MERGED_DIR", "C:/Users/AHema/OneDrive - CGIAR/Desktop/2024/WFP/CBA - Chad/data"), "WFP_Chad_2018-2023_20261116_v11.dta")
+merged_path <- file.path(Sys.getenv("WFP_MERGED_DIR", "C:/Users/AHema/OneDrive - CGIAR/Desktop/2024/WFP/CBA - Chad/data"), "WFP_Chad_2018-2023_20261126_v12.dta")
 if (file.exists(merged_path) && !demo_mode()) {
   x <- haven::zap_labels(haven::read_dta(merged_path))
   x$rid <- sprintf("R%02d", x$ROUND)

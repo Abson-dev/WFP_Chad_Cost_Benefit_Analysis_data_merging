@@ -40,7 +40,7 @@
 suppressMessages({ library(haven); library(readxl) })
 DIR_INPUT <- Sys.getenv("WFP_INPUT_DIR", "C:/Users/AHema/OneDrive - CGIAR/Desktop/WFP Resilience dataset/data/input_data/Chad")
 DIR_MERGED <- Sys.getenv("WFP_MERGED_DIR", "C:/Users/AHema/OneDrive - CGIAR/Desktop/2024/WFP/CBA - Chad/data")
-MERGED <- "WFP_Chad_2018-2023_20261116_v11.dta"
+MERGED <- "WFP_Chad_2018-2023_20261126_v12.dta"
 DIET <- file.path(DIR_INPUT, "MAD_MDDW data")
 
 de <- as.data.frame(read_excel(file.path(DIR_INPUT, "Chad_Harmonization.xlsx"), "description"))

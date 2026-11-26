@@ -482,7 +482,8 @@ forvalues i=10(1)10{
 // so that variables that belong to the same module are placed together
 order ID-exercise_label adm0_name-BanqueCerealiere
 move Montant DateDerniereAssist
-lab var Montant "Estimated amount from primary income source"
+* Source question: the cash received at the last distribution (corrected 26 November 2026; see do-file 27).
+lab var Montant "Cash received at the last distribution (FCFA)"
 
 rename SvyDatePDM SvyDate
 
