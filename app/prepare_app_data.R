@@ -21,7 +21,7 @@ DIR_MODULES <- env_dir("WFP_MODULES_DIR", file.path(base, "WFP Resilience datase
 DIR_MERGED <- env_dir("WFP_MERGED_DIR", file.path(base, "2024/WFP/CBA - Chad/data"))
 # The merged file with the 17 modules added in November 2026 (do-files 16 to 20) and the cost module (do-file 21),
 # and the file before the 2026 modules.
-FINAL_FILE <- "WFP_Chad_2018-2023_20261127_v14.dta"
+FINAL_FILE <- "WFP_Chad_2018-2023_20261127_v15.dta"
 PREV_FILE <- "WFP_Chad_2018-2023_20261105_v2.dta"
 REPO <- ".."
 MIN_CELL <- 30
@@ -181,12 +181,22 @@ fix28_ok <- all(is.na(x$FormationRenfCapacite[moved28])) && identical(x$FARNcomm
 add_check("Merge", "Do-file 28 moves only the nutrition awareness answers", pass_if(fix28_ok),
           sprintf("%s answers moved from training to FARN", format(sum(!is.na(x$FARNcommunaut[moved28])), big.mark = ",")), "Training and FARN unchanged in the other rounds",
           "\"2.2.4 Sensibilisation nutritionnelle?\" of the 2019 Annual, 2020 Annual and 2021 PDM is a community nutrition item (merge/28_WFP_Chad_fix_nutrition_awareness.do). Not costed as FARN.")
-chg <- function(v) { a <- prev[[v]]; b <- x[[v]]; !((is.na(a) & is.na(b)) | (!is.na(a) & !is.na(b) & a == b)) }
+chg <- function(v) { a <- prev[[v]]; b <- x[[v]]; !((is.na(a) & is.na(b)) | (!is.na(a) & !is.na(b) & a == b)) & !(v %in% FIX23_LCS & x$round_id == "R02") }
 fix23_where <- c(unlist(lapply(setdiff(FIX23_LCS, c("LhCSIStress1", "stress_coping_FS", "Max_coping_behaviourFS")), function(v) x$round_id[chg(v)])) %in% c("R01", "R03", "R10"),
                  unlist(lapply(FIX23_ABI, function(v) x$round_id[chg(v)])) == "R08",
                  unlist(lapply(c("LhCSIStress1", "stress_coping_FS", "Max_coping_behaviourFS"), function(v) x$round_id[chg(v)])) != "R02")
 add_check("Merge", "Do-file 23 changes only the answers it corrects", pass_if(all(fix23_where)), sprintf("%s values changed, %d outside their rounds", format(length(fix23_where), big.mark = ","), sum(!fix23_where)), "0 outside",
-          "Coping answers only in 2018 Baseline, 2020 PDM and 2023 Annual, LhCSIStress1 and the coping scores in any round but the 2019 Annual, ABI answers and score only in the 2022 Annual.")
+          "Coping answers only in 2018 Baseline, 2020 PDM and 2023 Annual, LhCSIStress1 and the coping scores in any round but the 2019 Annual, ABI answers and score only in the 2022 Annual. The 2019 Annual coping is do-file 30's (next check).")
+r02 <- x$round_id == "R02"
+# Every 2019 Annual coping answer is its raw code on the 1 Yes / 2 No need / 3 Already exhausted scale (raw 1 -> 3,
+# 2 -> 1, 3 -> 2, 4 -> 4; blank -> 4, as in Rmd 05).
+fix30_ok <- all(vapply(FIX23_LCS[startsWith(FIX23_LCS, "LhCSI")], function(v) {
+  s <- source_of("Chad_ea_2019", v); if (is.na(s)) return(all(x[[v]][r02] == 4))
+  r <- as.character(raw_for_round("Chad_ea_2019", s)); e <- unname(c("1" = 3, "2" = 1, "3" = 2, "4" = 4)[r]); e[is.na(e)] <- 4
+  identical(as.numeric(e), as.numeric(x[[v]][r02])) }, TRUE))
+add_check("Merge", "Do-file 30 reads the 2019 Annual coping answers on their analysts' scale", pass_if(fix30_ok),
+          sprintf("Emergency coping in 2019 Annual: %.1f%%", 100 * mean(x$Max_coping_behaviourFS[r02] == 4)), "Every answer its raw code, recoded",
+          "The 2019 Annual coping codes are read on the 1 Yes / 2 No need / 3 Already exhausted scale, as the analysts' variables of the raw file count them (merge/30_WFP_Chad_fix_coping_2019.do).")
 fix25_ok <- vapply(FIX25, function(v) { a <- prev[[v]]; b <- x[[v]]; all(is.na(a) | (!is.na(b) & a == b)) }, TRUE)
 fix25_n <- sum(vapply(FIX25, function(v) sum(is.na(prev[[v]]) & !is.na(x[[v]])), 0L))
 add_check("Merge", "Do-file 25 only fills in lost answers", pass_if(all(fix25_ok)),
@@ -441,7 +451,7 @@ add_check("Plausibility", "ABI score is not zero for a whole round", pass_if(!le
 # LCS: restate each round's answers on the common scale from the raw file, with the scale its labels declare.
 # yes_code: raw code meaning Yes; the others follow the file's labels. Raw 0 is treated as No (labelled Non in 2018).
 lcs_scale <- list(
-  R01 = c("0" = 1, "1" = 3, "2" = 2, "3" = 1, "4" = 4), R02 = c("1" = 1, "2" = 2, "3" = 3, "4" = 4),
+  R01 = c("0" = 1, "1" = 3, "2" = 2, "3" = 1, "4" = 4), R02 = c("1" = 3, "2" = 1, "3" = 2, "4" = 4),
   R03 = c("0" = 1, "1" = 3, "2" = 1, "3" = 2, "4" = 4), R04 = c("1" = 3, "2" = 1, "3" = 2, "4" = 4),
   R05 = c("1" = 3, "2" = 1, "3" = 2, "4" = 4), R06 = c("1" = 1, "2" = 2, "3" = 3, "4" = 4),
   R07 = c("1" = 1, "2" = 2, "3" = 3, "4" = 4), R08 = c("1" = 1, "2" = 2, "3" = 3, "4" = 4),
@@ -496,9 +506,27 @@ for (rid in unlabelled) {
   for (v in LCS_ALL) { s <- source_of(ds, v); if (is.na(s)) next; r <- as.character(raw_for_round(ds, s)); r[!nzchar(trimws(r))] <- NA; a <- unname(alt_scale[r]); a[is.na(a)] <- 4; lcs_alt[[v]][here] <- a }
 }
 alt_cope <- max_coping(lcs_alt)
-add_check("Plausibility", "Every round's coping codes have value labels", pass_if(!length(unlabelled), "warn"), if (length(unlabelled)) rounds_txt(unlabelled) else "All rounds", "All rounds",
-          if (length(unlabelled)) sprintf("The file has no labels, and the pipeline reads 2 as already exhausted. Its answers look like the 1 = Yes, 2 = No need scale of the neighbouring rounds. If so, emergency coping is %.1f%%, not %.1f%%. Only the questionnaire can settle this.",
-                                          ce(alt_cope, unlabelled[1]), ce(x$Max_coping_behaviourFS, unlabelled[1])) else "")
+# A round without labels is settled when the analysts' own coping variables in its raw file count the same strategies
+# as used, household by household (2019 Annual: Coping21 to Coping43, 1 = not used).
+ANALYST_LCS <- list(R02 = c(Coping21 = "@5.2.01", Coping23 = "@5.2.03", Coping32 = "@5.2.06", Coping33 = "@5.2.07",
+                            Coping41 = "@5.2.08", Coping42 = "@5.2.09", Coping43 = "@5.2.10"))
+analyst_agree <- vapply(unlabelled, function(rid) {
+  pairs <- ANALYST_LCS[[rid]]; if (is.null(pairs)) return(NA_real_)
+  ds <- cfg_rounds$dataset[cfg_rounds$round_id == rid]; here <- x$round_id == rid
+  m <- vapply(names(pairs), function(a) {
+    v <- LCS_ALL[vapply(LCS_ALL, function(l) isTRUE(startsWith(source_of(ds, l), pairs[[a]])), TRUE)]
+    if (length(v) != 1) return(NA_real_)
+    mean((as.numeric(raw_for_round(ds, a)) != 1) == (x[[v]][here] %in% c(2, 3)))
+  }, 0)
+  min(m)
+}, 0)
+unlabelled_open <- unlabelled[!(analyst_agree %in% 1)]
+add_check("Plausibility", "Every round's coping scale is known from its labels or its analysts' variables", pass_if(!length(unlabelled_open), "warn"),
+          if (length(unlabelled_open)) rounds_txt(unlabelled_open) else "All rounds", "All rounds",
+          if (length(unlabelled_open)) sprintf("The file has no labels. Its answers look like the 1 = Yes, 2 = No need scale of the neighbouring rounds. If so, emergency coping is %.1f%%, not %.1f%%.",
+                                               ce(alt_cope, unlabelled_open[1]), ce(x$Max_coping_behaviourFS, unlabelled_open[1])) else
+            sprintf("%s has no value labels; the analysts' coping variables of its raw file count the same strategies as used for every household (%d strategies compared), on the 1 = Yes, 2 = No need, 3 = Already exhausted scale (do-file 30).",
+                    rounds_txt(unlabelled), length(ANALYST_LCS[[1]])))
 no_crisis1 <- lcs_items$round_id[lcs_items$item == "LhCSICrisis1" & !lcs_items$mapped]
 add_check("Plausibility", "All 10 coping strategies have a source in all rounds", pass_if(!length(no_crisis1), "warn"), sprintf("%d rounds with 9 strategies", length(no_crisis1)), "0",
           sprintf("LhCSICrisis1 (selling productive assets) has no source in %s, so crisis coping rests on fewer strategies there.", rounds_txt(no_crisis1)))
@@ -737,7 +765,7 @@ flags <- bind_rows(
   flag("rcsi", rcsi_map_bad, "rCSIBorrow is mapped to the rCSILessQlty column."),
   flag("lcs", zero_bad, "Raw code 0 is recoded to Yes."),
   flag("lcs", scale_bad, "The answer scale is not recoded: code 2 (No need) counts as coping."),
-  flag("lcs", unlabelled, "The codes have no value labels, and may follow the 1 = Yes scale. Check against the questionnaire.", FALSE),
+  flag("lcs", unlabelled_open, "The codes have no value labels, and may follow the 1 = Yes scale. Check against the questionnaire.", FALSE),
   flag("abi", abi_zero, "The recode turns every answer into 0, so the score is 0 for all households."),
   flag("hhsize", hh_rounds, "Household composition holds impossible values (households above 30 members).")
 )
@@ -855,7 +883,7 @@ inputs <- bind_rows(
                      "24_WFP_Chad_add_dropped_variables.do", "24_WFP_Chad_add_dropped_variables.R",
                      "25_WFP_Chad_fix_education_activity.do", "25_WFP_Chad_fix_education_activity.R", "26_WFP_Chad_link_diet.R",
                      "27_WFP_Chad_fix_montant_label.do", "28_WFP_Chad_fix_nutrition_awareness.do",
-                     "29_WFP_Chad_keep_set_to_missing.do", "29_WFP_Chad_keep_set_to_missing.R"),
+                     "29_WFP_Chad_keep_set_to_missing.do", "29_WFP_Chad_keep_set_to_missing.R", "30_WFP_Chad_fix_coping_2019.do"),
                    function(f) hash_row(file.path(REPO, "merge", f), "Merge code"))),
   bind_rows(lapply(DIET_FILES, function(f) hash_row(file.path(DIR_MERGED, f), "Linked diet file (person level)"))),
   bind_rows(lapply(c("prepare_cost_data.R", "prepare_community_costs.R", "prepare_household_costs.R", "prepare_household_cost_module.R",

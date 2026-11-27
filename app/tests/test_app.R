@@ -235,21 +235,21 @@ ok("crosswalk: rCSIBorrow no longer uses another item's column", {
   z <- d$crosswalk[d$crosswalk$variable == "rCSIBorrow", ]
   stopifnot(!any(z$source %in% "rCSILessQlty"), all(z$source[z$round_id %in% c("R07", "R09", "R10")] == "rCSIBorrow"))
 })
-ok("flags and checks agree: rCSI, FCS, ABI and coping are cleared, only the unlabelled 2019 coping codes stay", stopifnot(!any(c("rcsi", "fcs", "abi") %in% d$flags$indicator_group), identical(d$flags$round_id[d$flags$indicator_group == "lcs"], "R02"), sum(d$checks$status == "fail") == 0))
+ok("flags and checks agree: rCSI, FCS, ABI and coping are cleared, the 2019 coping codes too (do-file 30)", stopifnot(!any(c("rcsi", "fcs", "abi", "lcs") %in% d$flags$indicator_group), sum(d$checks$status == "fail") == 0))
 
 section("Comparison rules")
 nat <- d$ind_round
 ok("compare: same series only", { c1 <- ind_compare(nat, "rcsi_mean", "R08", "m", d); stopifnot(c1$base_id == "R06") })
 ok("compare: flagged base is skipped", { c2 <- ind_compare(nat, "rcsi_mean", "R05", "m", d); stopifnot(c2$base_id == "R03"); c3 <- ind_compare(nat, "lcs_ce", "R05", "m", d); stopifnot(c3$base_id == "R03", !is.na(c3$diff)) })
-ok("compare: flagged round has no change", { c4 <- ind_compare(nat, "lcs_ce", "R02", "m", d); stopifnot(c4$flagged, is.na(c4$diff)) })
+ok("compare: 2019 Annual coping is no longer flagged", { c4 <- ind_compare(nat, "lcs_ce", "R02", "m", d); stopifnot(!c4$flagged) })
 ok("compare: corrected view compares it", { c5 <- ind_compare(nat, "fcs_pb", "R05", "c", d); stopifnot(c5$base_id == "R03", abs(c5$diff - (nat$fcs_pb_c[nat$round_id == "R05"] - nat$fcs_pb_c[nat$round_id == "R03"])) < 1e-9) })
 ok("compare: first round has no base", stopifnot(is.na(ind_compare(nat, "fcs_pb", "R01", "m", d)$diff)))
-ok("flags: unresolved stay flagged in the corrected view", stopifnot("R02" %in% flagged_rounds(d, "lcs_ce", "c"), !"R10" %in% flagged_rounds(d, "lcs_ce", "c")))
+ok("flags: no coping round stays flagged in the corrected view", stopifnot(!any(c("R02", "R10") %in% flagged_rounds(d, "lcs_ce", "c"))))
 ok("attention: serious point on a round with a known defect", { rid <- d$flags$round_id[d$flags$fixed][1]; stopifnot(!is.na(rid), any(vapply(attention_points(d, rid, "m"), function(p) p$level == "serious", TRUE))) })
-ok("attention: uncertain coping codes of 2019 Annual are a point to watch", stopifnot(any(vapply(attention_points(d, "R02", "m"), function(p) p$level == "watch" && grepl("Livelihood coping", p$title), TRUE))))
+ok("attention: 2019 Annual coping is no longer a point to watch", stopifnot(!any(vapply(attention_points(d, "R02", "m"), function(p) p$level == "watch" && grepl("Livelihood coping", p$title), TRUE))))
 
 section("Figures against an independent recomputation from the merged file")
-merged_path <- file.path(Sys.getenv("WFP_MERGED_DIR", "C:/Users/AHema/OneDrive - CGIAR/Desktop/2024/WFP/CBA - Chad/data"), "WFP_Chad_2018-2023_20261127_v14.dta")
+merged_path <- file.path(Sys.getenv("WFP_MERGED_DIR", "C:/Users/AHema/OneDrive - CGIAR/Desktop/2024/WFP/CBA - Chad/data"), "WFP_Chad_2018-2023_20261127_v15.dta")
 if (file.exists(merged_path) && !demo_mode()) {
   x <- haven::zap_labels(haven::read_dta(merged_path))
   x$rid <- sprintf("R%02d", x$ROUND)
@@ -302,6 +302,9 @@ if (file.exists(merged_path) && !demo_mode()) {
     stopifnot(all(is.na(x$FormationRenfCapacite[m])), sum(!is.na(x$FARNcommunaut[m])) == 2622, all(is.na(x$cost_farn_xaf[m])),
               d$checks$status[d$checks$check == "Do-file 28 moves only the nutrition awareness answers"] == "pass")
   })
+  ok("claim: 2019 Annual emergency coping is 14.6% (do-file 30)", stopifnot(sum(x$Max_coping_behaviourFS[x$rid == "R02"] == 4) == 113, sum(x$rid == "R02") == 775,
+     d$checks$status[d$checks$check == "Do-file 30 reads the 2019 Annual coping answers on their analysts' scale"] == "pass",
+     d$checks$status[d$checks$check == "Every round's coping scale is known from its labels or its analysts' variables"] == "pass"))
   ok("claim: do-file 29 keeps the answers the harmonisation set to missing", {
     src <- grep("^FCS.*SRf$", names(x), value = TRUE)
     stopifnot(length(src) == 9, sum(vapply(src, function(v) sum(x[[v]] == 11, na.rm = TRUE), 0)) == 54,
