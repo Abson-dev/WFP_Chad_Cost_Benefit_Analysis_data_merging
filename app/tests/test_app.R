@@ -249,7 +249,7 @@ ok("attention: serious point on a round with a known defect", { rid <- d$flags$r
 ok("attention: uncertain coping codes of 2019 Annual are a point to watch", stopifnot(any(vapply(attention_points(d, "R02", "m"), function(p) p$level == "watch" && grepl("Livelihood coping", p$title), TRUE))))
 
 section("Figures against an independent recomputation from the merged file")
-merged_path <- file.path(Sys.getenv("WFP_MERGED_DIR", "C:/Users/AHema/OneDrive - CGIAR/Desktop/2024/WFP/CBA - Chad/data"), "WFP_Chad_2018-2023_20261127_v13.dta")
+merged_path <- file.path(Sys.getenv("WFP_MERGED_DIR", "C:/Users/AHema/OneDrive - CGIAR/Desktop/2024/WFP/CBA - Chad/data"), "WFP_Chad_2018-2023_20261127_v14.dta")
 if (file.exists(merged_path) && !demo_mode()) {
   x <- haven::zap_labels(haven::read_dta(merged_path))
   x$rid <- sprintf("R%02d", x$ROUND)
@@ -301,6 +301,19 @@ if (file.exists(merged_path) && !demo_mode()) {
     m <- x$rid %in% c("R02", "R04", "R05")
     stopifnot(all(is.na(x$FormationRenfCapacite[m])), sum(!is.na(x$FARNcommunaut[m])) == 2622, all(is.na(x$cost_farn_xaf[m])),
               d$checks$status[d$checks$check == "Do-file 28 moves only the nutrition awareness answers"] == "pass")
+  })
+  ok("claim: do-file 29 keeps the answers the harmonisation set to missing", {
+    src <- grep("^FCS.*SRf$", names(x), value = TRUE)
+    stopifnot(length(src) == 9, sum(vapply(src, function(v) sum(x[[v]] == 11, na.rm = TRUE), 0)) == 54,
+              all(unlist(lapply(src, function(v) x$rid[x[[v]] %in% 11])) == "R01"),
+              sum(x$HHHMainActivity == 15, na.rm = TRUE) == 133, sum(x$HHHMainActivityGroup == 10, na.rm = TRUE) == 133,
+              sum(x$HHHMainActivity %in% 16:19) == 2432, all(x$rid[x$HHHMainActivity %in% 16:19] %in% c("R02", "R04", "R05")),
+              sum(!is.na(x$HHHMainActivity[x$rid %in% c("R02", "R04", "R05")])) == 2622,
+              all(vapply(c("ShkImpFood_Theft_raw", "ShkRecNow_Theft_raw", "ShkRec1y_Theft_raw", "ShkRec1y_Death_raw"),
+                         function(v) sum(!is.na(x[[v]])) == 1431 && all(x$rid[!is.na(x[[v]])] == "R06"), TRUE)),
+              sum(!is.na(x$ShkImpFood_Theft[x$rid == "R06"])) == 80,
+              d$checks$status[d$checks$check == "Do-file 29 keeps the labelled answers the harmonisation set to missing"] == "pass",
+              !any(d$ovm_lost$variable %in% c(src, "HHHMainActivity")), all(d$ovm_lost$variable %in% c("ShkImpFood_Theft", "ShkRecNow_Theft", "ShkRec1y_Theft", "ShkRec1y_Death")))
   })
   crops <- sub("^CrpHarvest_", "", grep("^CrpHarvest_", names(x), value = TRUE))
   ok("claim: crop units (2022 Annual area codes, 61 unlabelled in 2021 Annual)", stopifnot(sum(x$CrpHarvestUnit %in% 71:73) == 1478, all(x$rid[x$CrpHarvestUnit %in% 71:73] == "R08"),

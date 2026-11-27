@@ -19,7 +19,7 @@ DIR_MERGED <- Sys.getenv("WFP_MERGED_DIR", "C:/Users/AHema/OneDrive - CGIAR/Desk
 # (merge/16), expenditure, disability, education and migration (merge/17), protection and debt (merge/18),
 # social cohesion and climate adaptation (merge/19), shock impact, programme effects, markets, accountability and
 # additions to earlier modules (merge/20), and the costs per household (merge/21, built by the scripts of costs/)
-FINAL_FILE <- "WFP_Chad_2018-2023_20261127_v13.dta"
+FINAL_FILE <- "WFP_Chad_2018-2023_20261127_v14.dta"
 OUT <- file.path(DIR_MERGED, "dataverse_deposit")
 PRIVATE <- file.path(DIR_MERGED, "dataverse_deposit_private")
 dir.create(OUT, showWarnings = FALSE); dir.create(PRIVATE, showWarnings = FALSE)
@@ -273,6 +273,7 @@ DERIVED <- c(
   MigReasonIncrease = "2021 and 2022 codes shifted by an empty first code: matched to the 2023 list by label (Rmd 32). Same for MigReasonDecrease."
 )
 for (v in grep("^ShkImp|^ShkRec", ALL, value = TRUE)) DERIVED[v] <- "Located by position after each shock's 12-month question, as 2021 annual names some after another shock. Answers kept only where the shock happened in the last 12 months (removes 1,133 to 1,351 answers per question for theft and death in 2021 annual). Impact: don't know 888, refusals missing (Rmd 28)."
+for (v in grep("^Shk.*_raw$", ALL, value = TRUE)) DERIVED[v] <- "2021 annual only: the raw answer of every household, unchanged (impact: 5 don't know, 6 refused). Most households that answered did not have the shock in the last 12 months; use the variable without _raw for shock impact (do-file 29)."
 for (v in grep("^EffDirection_", ALL, value = TRUE)) DERIVED[v] <- "Asked only for the areas the household selected in the matching EffChanged variable (Rmd 29)."
 for (v in grep("^Mkt(AccessDifficult|SoldProduce)$|^Aap(AssistanceReceived3m|Satisfied|KnowHowSelected|ToldEntitlement|ToldProgrammeEnd|KnowHowToContact|TreatedWithRespect|DignifiedSites)$", ALL, value = TRUE)) DERIVED[v] <- "1 No, 2 Yes in 2022 and 0/1 in 2023: recoded to 0 = No, 1 = Yes (Rmds 30 and 31)."
 for (v in c("CrpHarvestUnit", "CrpSoldUnit")) DERIVED[v] <- "One unit per household for all crops. Codes put on one list; the 2022 annual codes carry area labels and are kept apart (71 to 73). Non-kg codes look unreliable: compare quantities in kg only (Rmd 33)."

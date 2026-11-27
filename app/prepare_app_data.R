@@ -21,7 +21,7 @@ DIR_MODULES <- env_dir("WFP_MODULES_DIR", file.path(base, "WFP Resilience datase
 DIR_MERGED <- env_dir("WFP_MERGED_DIR", file.path(base, "2024/WFP/CBA - Chad/data"))
 # The merged file with the 17 modules added in November 2026 (do-files 16 to 20) and the cost module (do-file 21),
 # and the file before the 2026 modules.
-FINAL_FILE <- "WFP_Chad_2018-2023_20261127_v13.dta"
+FINAL_FILE <- "WFP_Chad_2018-2023_20261127_v14.dta"
 PREV_FILE <- "WFP_Chad_2018-2023_20261105_v2.dta"
 REPO <- ".."
 MIN_CELL <- 30
@@ -169,10 +169,12 @@ prev <- haven::zap_labels(haven::read_dta(file.path(DIR_MERGED, PREV_FILE))); pr
 FIX25 <- c("HHHEdu", "HHHMainActivity", "HHSourceIncome")
 # Do-file 28 moves the nutrition awareness answers of the 2019 Annual, 2020 Annual and 2021 PDM from training to FARN.
 FIX28 <- c("FormationRenfCapacite", "FARNcommunaut")
-keep_cols <- setdiff(names(prev), c(FIX23_LCS, FIX23_ABI, FIX25, FIX28))
+# Do-file 29 keeps the 2018 "Autre à préciser" food sources (code 11) and the main activity answers (codes 15 to 19).
+FIX29 <- c("FCSStapSRf", "FCSPulseSRf", "FCSDairySRf", "FCSPrSRf", "FCSVegSRf", "FCSFruitSRf", "FCSFatSRf", "FCSSugarSRf", "FCSCondSRf")
+keep_cols <- setdiff(names(prev), c(FIX23_LCS, FIX23_ABI, FIX25, FIX28, FIX29))
 prev_same <- identical(prev$ID, x$ID) && isTRUE(all.equal(as.data.frame(prev[keep_cols]), as.data.frame(x[keep_cols]), check.attributes = FALSE))
 add_check("Merge", "The 2026 modules leave the earlier columns unchanged", pass_if(prev_same), if (prev_same) sprintf("%d columns identical", length(keep_cols)) else "Changed", "Identical",
-          sprintf("Against %s, the merged file before do-files 16 and 17, apart from the %d columns that do-files 23, 25 and 28 correct. %d columns added.", PREV_FILE, ncol(prev) - length(keep_cols), ncol(final_lab) - ncol(prev)))
+          sprintf("Against %s, the merged file before do-files 16 and 17, apart from the %d columns that do-files 23, 25, 28 and 29 correct. %d columns added.", PREV_FILE, ncol(prev) - length(keep_cols), ncol(final_lab) - ncol(prev)))
 moved28 <- x$ROUND %in% c(2, 4, 5)
 fix28_ok <- all(is.na(x$FormationRenfCapacite[moved28])) && identical(x$FARNcommunaut[moved28], prev$FormationRenfCapacite[moved28]) &&
   identical(x$FARNcommunaut[!moved28], prev$FARNcommunaut[!moved28]) && identical(x$FormationRenfCapacite[!moved28], prev$FormationRenfCapacite[!moved28])
@@ -190,6 +192,15 @@ fix25_n <- sum(vapply(FIX25, function(v) sum(is.na(prev[[v]]) & !is.na(x[[v]])),
 add_check("Merge", "Do-file 25 only fills in lost answers", pass_if(all(fix25_ok)),
           sprintf("%s answers filled in; %d of 3 columns change an existing answer", format(fix25_n, big.mark = ","), sum(!fix25_ok)), "0 change an existing answer",
           "Education, main activity and 2019 income source of the head, rebuilt from the raw files (merge/25_WFP_Chad_fix_education_activity.R).")
+fix29_ok <- all(vapply(FIX29, function(v) { a <- prev[[v]]; b <- x[[v]]; new <- is.na(a) & !is.na(b)
+  all(is.na(a) | (!is.na(b) & a == b)) && all(b[new] == 11) && all(x$ROUND[new] == 1) }, TRUE))
+fix29_n <- sum(vapply(FIX29, function(v) sum(is.na(prev[[v]]) & !is.na(x[[v]])), 0L))
+raw29 <- c("ShkImpFood_Theft_raw", "ShkRecNow_Theft_raw", "ShkRec1y_Theft_raw", "ShkRec1y_Death_raw")
+raw29_ok <- all(raw29 %in% names(x)) && all(vapply(raw29, function(v) all(is.na(x[[v]][x$ROUND != 6])) && all(!is.na(x[[v]][x$ROUND == 6])), TRUE))
+add_check("Merge", "Do-file 29 keeps the labelled answers the harmonisation set to missing", pass_if(fix29_ok && raw29_ok),
+          sprintf("%d food sources kept as Other, %s main activity answers on codes 15 to 19, %d raw shock columns", fix29_n,
+                  format(sum(x$HHHMainActivity %in% 15:19), big.mark = ","), sum(raw29 %in% names(x))), "Only missing answers filled in",
+          "2018 Baseline \"Autre à préciser\" food sources become 11 Other; main activity \"Pas autre\" (15) and the 2019 to 2021 answers without a detailed category (16 to 19) are kept; the 2021 Annual theft and death follow-ups are added raw as *_raw (merge/29_WFP_Chad_keep_set_to_missing.R and .do).")
 rm(prev)
 miss_ch <- sum(is.na(x$phase_class))
 add_check("Merge", "Every household links to a Cadre Harmonisé phase", pass_if(miss_ch == 0, "warn"), sprintf("%d without a phase", miss_ch), "0",
@@ -843,7 +854,8 @@ inputs <- bind_rows(
                      "21_WFP_Chad_add_costs.do", "22_WFP_Chad_add_crops_food_sources.do", "23_WFP_Chad_fix_coping_ABI.do", "23_WFP_Chad_fix_coping_ABI.R",
                      "24_WFP_Chad_add_dropped_variables.do", "24_WFP_Chad_add_dropped_variables.R",
                      "25_WFP_Chad_fix_education_activity.do", "25_WFP_Chad_fix_education_activity.R", "26_WFP_Chad_link_diet.R",
-                     "27_WFP_Chad_fix_montant_label.do", "28_WFP_Chad_fix_nutrition_awareness.do"),
+                     "27_WFP_Chad_fix_montant_label.do", "28_WFP_Chad_fix_nutrition_awareness.do",
+                     "29_WFP_Chad_keep_set_to_missing.do", "29_WFP_Chad_keep_set_to_missing.R"),
                    function(f) hash_row(file.path(REPO, "merge", f), "Merge code"))),
   bind_rows(lapply(DIET_FILES, function(f) hash_row(file.path(DIR_MERGED, f), "Linked diet file (person level)"))),
   bind_rows(lapply(c("prepare_cost_data.R", "prepare_community_costs.R", "prepare_household_costs.R", "prepare_household_cost_module.R",
