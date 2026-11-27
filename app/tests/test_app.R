@@ -249,7 +249,7 @@ ok("attention: serious point on a round with a known defect", { rid <- d$flags$r
 ok("attention: uncertain coping codes of 2019 Annual are a point to watch", stopifnot(any(vapply(attention_points(d, "R02", "m"), function(p) p$level == "watch" && grepl("Livelihood coping", p$title), TRUE))))
 
 section("Figures against an independent recomputation from the merged file")
-merged_path <- file.path(Sys.getenv("WFP_MERGED_DIR", "C:/Users/AHema/OneDrive - CGIAR/Desktop/2024/WFP/CBA - Chad/data"), "WFP_Chad_2018-2023_20261126_v12.dta")
+merged_path <- file.path(Sys.getenv("WFP_MERGED_DIR", "C:/Users/AHema/OneDrive - CGIAR/Desktop/2024/WFP/CBA - Chad/data"), "WFP_Chad_2018-2023_20261127_v13.dta")
 if (file.exists(merged_path) && !demo_mode()) {
   x <- haven::zap_labels(haven::read_dta(merged_path))
   x$rid <- sprintf("R%02d", x$ROUND)
@@ -295,8 +295,13 @@ if (file.exists(merged_path) && !demo_mode()) {
   ok("claim: 14 + 1 rows removed", stopifnot(sum(d$rounds$duplicates_removed) == 14, sum(d$rounds$empty_removed) == 1, sum(d$rounds$raw_rows) == 17270, d$rounds$duplicates_removed[d$rounds$round_id == "R05"] == 14))
   ok("claim: 14 dates outside, 10 missing, in 5 rounds", stopifnot(sum(d$rounds$dates_outside) == 14, sum(d$rounds$dates_missing) == 10, sum(d$rounds$dates_outside > 0) == 5))
   ok("claim: cash for assets shares", { y <- d$assistance[d$assistance$variable == "ArgentContreTravail" & d$assistance$answered > 0, ]; stopifnot(all(round(y$yes_pct[y$round_id %in% c("R02", "R03")]) == c(98, 99)), round(min(y$yes_pct)) == 68, round(max(y$yes_pct[!y$round_id %in% c("R02", "R03")])) == 94) })
-  ok("claim: 91 assistance pairs same", stopifnot(nrow(d$assistance_audit) == 91, all(d$assistance_audit$pct_same == 100)))
-  ok("claim: 12 report cells differ", stopifnot(nrow(d$assistance_documented) == 12))
+  ok("claim: 88 assistance pairs same", stopifnot(nrow(d$assistance_audit) == 88, all(d$assistance_audit$pct_same == 100)))
+  ok("claim: the corrected Table 1 matches the data", stopifnot(nrow(d$assistance_documented) == 0))
+  ok("claim: nutrition awareness is FARN, not training, in R02, R04, R05 (do-file 28)", {
+    m <- x$rid %in% c("R02", "R04", "R05")
+    stopifnot(all(is.na(x$FormationRenfCapacite[m])), sum(!is.na(x$FARNcommunaut[m])) == 2622, all(is.na(x$cost_farn_xaf[m])),
+              d$checks$status[d$checks$check == "Do-file 28 moves only the nutrition awareness answers"] == "pass")
+  })
   crops <- sub("^CrpHarvest_", "", grep("^CrpHarvest_", names(x), value = TRUE))
   ok("claim: crop units (2022 Annual area codes, 61 unlabelled in 2021 Annual)", stopifnot(sum(x$CrpHarvestUnit %in% 71:73) == 1478, all(x$rid[x$CrpHarvestUnit %in% 71:73] == "R08"),
     sum(x$CrpHarvestUnit %in% 6) == 61, all(x$CrpHarvestUnit[x$rid %in% c("R09", "R10")] %in% c(1, 3, 4, NA))))

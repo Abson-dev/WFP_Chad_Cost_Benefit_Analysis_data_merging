@@ -21,7 +21,7 @@ DIR_MODULES <- env_dir("WFP_MODULES_DIR", file.path(base, "WFP Resilience datase
 DIR_MERGED <- env_dir("WFP_MERGED_DIR", file.path(base, "2024/WFP/CBA - Chad/data"))
 # The merged file with the 17 modules added in November 2026 (do-files 16 to 20) and the cost module (do-file 21),
 # and the file before the 2026 modules.
-FINAL_FILE <- "WFP_Chad_2018-2023_20261126_v12.dta"
+FINAL_FILE <- "WFP_Chad_2018-2023_20261127_v13.dta"
 PREV_FILE <- "WFP_Chad_2018-2023_20261105_v2.dta"
 REPO <- ".."
 MIN_CELL <- 30
@@ -167,10 +167,18 @@ FIX23_ABI <- c("ABIProteger", "ABIProduction", "ABIdifficultes", "ABIMarches", "
                "HHAssetProtect", "HHAssetProduct", "HHAssetDecHardship", "HHAssetAccess", "HHTrainingAsset", "HHAssetEnv", "HHWorkAsset", "ABIScore")
 prev <- haven::zap_labels(haven::read_dta(file.path(DIR_MERGED, PREV_FILE))); prev$ID <- as.character(prev$ID)
 FIX25 <- c("HHHEdu", "HHHMainActivity", "HHSourceIncome")
-keep_cols <- setdiff(names(prev), c(FIX23_LCS, FIX23_ABI, FIX25))
+# Do-file 28 moves the nutrition awareness answers of the 2019 Annual, 2020 Annual and 2021 PDM from training to FARN.
+FIX28 <- c("FormationRenfCapacite", "FARNcommunaut")
+keep_cols <- setdiff(names(prev), c(FIX23_LCS, FIX23_ABI, FIX25, FIX28))
 prev_same <- identical(prev$ID, x$ID) && isTRUE(all.equal(as.data.frame(prev[keep_cols]), as.data.frame(x[keep_cols]), check.attributes = FALSE))
 add_check("Merge", "The 2026 modules leave the earlier columns unchanged", pass_if(prev_same), if (prev_same) sprintf("%d columns identical", length(keep_cols)) else "Changed", "Identical",
-          sprintf("Against %s, the merged file before do-files 16 and 17, apart from the %d columns that do-files 23 and 25 correct. %d columns added.", PREV_FILE, ncol(prev) - length(keep_cols), ncol(final_lab) - ncol(prev)))
+          sprintf("Against %s, the merged file before do-files 16 and 17, apart from the %d columns that do-files 23, 25 and 28 correct. %d columns added.", PREV_FILE, ncol(prev) - length(keep_cols), ncol(final_lab) - ncol(prev)))
+moved28 <- x$ROUND %in% c(2, 4, 5)
+fix28_ok <- all(is.na(x$FormationRenfCapacite[moved28])) && identical(x$FARNcommunaut[moved28], prev$FormationRenfCapacite[moved28]) &&
+  identical(x$FARNcommunaut[!moved28], prev$FARNcommunaut[!moved28]) && identical(x$FormationRenfCapacite[!moved28], prev$FormationRenfCapacite[!moved28])
+add_check("Merge", "Do-file 28 moves only the nutrition awareness answers", pass_if(fix28_ok),
+          sprintf("%s answers moved from training to FARN", format(sum(!is.na(x$FARNcommunaut[moved28])), big.mark = ",")), "Training and FARN unchanged in the other rounds",
+          "\"2.2.4 Sensibilisation nutritionnelle?\" of the 2019 Annual, 2020 Annual and 2021 PDM is a community nutrition item (merge/28_WFP_Chad_fix_nutrition_awareness.do). Not costed as FARN.")
 chg <- function(v) { a <- prev[[v]]; b <- x[[v]]; !((is.na(a) & is.na(b)) | (!is.na(a) & !is.na(b) & a == b)) }
 fix23_where <- c(unlist(lapply(setdiff(FIX23_LCS, c("LhCSIStress1", "stress_coping_FS", "Max_coping_behaviourFS")), function(v) x$round_id[chg(v)])) %in% c("R01", "R03", "R10"),
                  unlist(lapply(FIX23_ABI, function(v) x$round_id[chg(v)])) == "R08",
@@ -575,6 +583,8 @@ doc_diff <- bind_rows(lapply(seq_len(nrow(documented)), function(i) {
   bind_rows(lapply(union(setdiff(have, documented$documented[[i]]), setdiff(documented$documented[[i]], have)), function(r)
     data.frame(variable = v, round_id = rid_of(r), status = if (r %in% have) "In the data, not in the report" else "In the report, not in the data")))
 }))
+# No difference left: keep the columns, so the file has its header.
+if (!nrow(doc_diff)) doc_diff <- data.frame(variable = character(), round_id = character(), status = character())
 add_check("Documentation", "The Issues report's Table 1 matches the data", pass_if(!nrow(doc_diff), "warn"), sprintf("%d cells differ", nrow(doc_diff)), "0 cells",
           "Table 1 of the Word report on assistance variables, against the rounds with answers in the merged file.")
 
@@ -833,7 +843,7 @@ inputs <- bind_rows(
                      "21_WFP_Chad_add_costs.do", "22_WFP_Chad_add_crops_food_sources.do", "23_WFP_Chad_fix_coping_ABI.do", "23_WFP_Chad_fix_coping_ABI.R",
                      "24_WFP_Chad_add_dropped_variables.do", "24_WFP_Chad_add_dropped_variables.R",
                      "25_WFP_Chad_fix_education_activity.do", "25_WFP_Chad_fix_education_activity.R", "26_WFP_Chad_link_diet.R",
-                     "27_WFP_Chad_fix_montant_label.do"),
+                     "27_WFP_Chad_fix_montant_label.do", "28_WFP_Chad_fix_nutrition_awareness.do"),
                    function(f) hash_row(file.path(REPO, "merge", f), "Merge code"))),
   bind_rows(lapply(DIET_FILES, function(f) hash_row(file.path(DIR_MERGED, f), "Linked diet file (person level)"))),
   bind_rows(lapply(c("prepare_cost_data.R", "prepare_community_costs.R", "prepare_household_costs.R", "prepare_household_cost_module.R",
