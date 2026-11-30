@@ -19,7 +19,7 @@ DIR_MERGED <- Sys.getenv("WFP_MERGED_DIR", "C:/Users/AHema/OneDrive - CGIAR/Desk
 # (merge/16), expenditure, disability, education and migration (merge/17), protection and debt (merge/18),
 # social cohesion and climate adaptation (merge/19), shock impact, programme effects, markets, accountability and
 # additions to earlier modules (merge/20), and the costs per household (merge/21, built by the scripts of costs/)
-FINAL_FILE <- "WFP_Chad_2018-2023_20261130_v17.dta"
+FINAL_FILE <- "WFP_Chad_2018-2023_20261130_v18.dta"
 OUT <- file.path(DIR_MERGED, "dataverse_deposit")
 PRIVATE <- file.path(DIR_MERGED, "dataverse_deposit_private")
 dir.create(OUT, showWarnings = FALSE); dir.create(PRIVATE, showWarnings = FALSE)
@@ -39,6 +39,7 @@ for (v in names(x)) {
 # Other columns with no label. ABItransferts stays without one: its meaning needs the questionnaire.
 extra_labels <- c(
   IP_var = "Key of the Cadre Harmonise link: year, cycle and department code",
+  phase_class_v17 = "Cadre Harmonise phase as linked before do-file 33, from the analysis of the other season; for comparison only",
   p_phase1 = "Share of the department's population in Cadre Harmonise phase 1", p_phase2 = "Share of the department's population in Cadre Harmonise phase 2",
   p_phase3 = "Share of the department's population in Cadre Harmonise phase 3", p_phase35 = "Share of the department's population in Cadre Harmonise phases 3 to 5",
   ABIParticipation = get_label(x$HHFFAPart),

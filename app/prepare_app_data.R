@@ -21,7 +21,7 @@ DIR_MODULES <- env_dir("WFP_MODULES_DIR", file.path(base, "WFP Resilience datase
 DIR_MERGED <- env_dir("WFP_MERGED_DIR", file.path(base, "2024/WFP/CBA - Chad/data"))
 # The merged file with the 17 modules added in November 2026 (do-files 16 to 20) and the cost module (do-file 21),
 # and the file before the 2026 modules.
-FINAL_FILE <- "WFP_Chad_2018-2023_20261130_v17.dta"
+FINAL_FILE <- "WFP_Chad_2018-2023_20261130_v18.dta"
 PREV_FILE <- "WFP_Chad_2018-2023_20261105_v2.dta"
 REPO <- ".."
 MIN_CELL <- 30
@@ -171,10 +171,14 @@ FIX25 <- c("HHHEdu", "HHHMainActivity", "HHSourceIncome")
 FIX28 <- c("FormationRenfCapacite", "FARNcommunaut")
 # Do-file 29 keeps the 2018 "Autre à préciser" food sources (code 11) and the main activity answers (codes 15 to 19).
 FIX29 <- c("FCSStapSRf", "FCSPulseSRf", "FCSDairySRf", "FCSPrSRf", "FCSVegSRf", "FCSFruitSRf", "FCSFatSRf", "FCSSugarSRf", "FCSCondSRf")
-keep_cols <- setdiff(names(prev), c(FIX23_LCS, FIX23_ABI, FIX25, FIX28, FIX29))
+# Do-file 33 relinks the Cadre Harmonise analysis by season, so all its columns change.
+FIX33 <- c("IP_var", "exercise_year", "exercise_code", "exercise_label", "adm0_name", "adm0_pcod2", "adm1_name", "adm1_pcod2", "adm2_name", "adm2_pcod2",
+           "chtype", "reference_code", "reference_label", "reference_year", "population", "phase_class", "phase1", "phase2", "phase3", "phase4", "phase5",
+           "phase35", "p_phase1", "p_phase2", "p_phase3", "p_phase35")
+keep_cols <- setdiff(names(prev), c(FIX23_LCS, FIX23_ABI, FIX25, FIX28, FIX29, FIX33))
 prev_same <- identical(prev$ID, x$ID) && isTRUE(all.equal(as.data.frame(prev[keep_cols]), as.data.frame(x[keep_cols]), check.attributes = FALSE))
 add_check("Merge", "The 2026 modules leave the earlier columns unchanged", pass_if(prev_same), if (prev_same) sprintf("%d columns identical", length(keep_cols)) else "Changed", "Identical",
-          sprintf("Against %s, the merged file before do-files 16 and 17, apart from the %d columns that do-files 23, 25, 28 and 29 correct. %d columns added.", PREV_FILE, ncol(prev) - length(keep_cols), ncol(final_lab) - ncol(prev)))
+          sprintf("Against %s, the merged file before do-files 16 and 17, apart from the %d columns that do-files 23, 25, 28, 29 and 33 correct. %d columns added.", PREV_FILE, ncol(prev) - length(keep_cols), ncol(final_lab) - ncol(prev)))
 moved28 <- x$ROUND %in% c(2, 4, 5)
 fix28_ok <- all(is.na(x$FormationRenfCapacite[moved28])) && identical(x$FARNcommunaut[moved28], prev$FormationRenfCapacite[moved28]) &&
   identical(x$FARNcommunaut[!moved28], prev$FARNcommunaut[!moved28]) && identical(x$FormationRenfCapacite[!moved28], prev$FormationRenfCapacite[!moved28])
@@ -227,6 +231,22 @@ add_check("Merge", "Do-file 29 keeps the labelled answers the harmonisation set 
                   format(sum(x$HHHMainActivity %in% 15:19), big.mark = ","), sum(raw29 %in% names(x))), "Only missing answers filled in",
           "2018 Baseline \"Autre à préciser\" food sources become 11 Other; main activity \"Pas autre\" (15) and the 2019 to 2021 answers without a detailed category (16 to 19) are kept; the 2021 Annual theft and death follow-ups are added raw as *_raw (merge/29_WFP_Chad_keep_set_to_missing.R and .do).")
 rm(prev)
+# Do-file 33: the phase of the survey's season. Rebuilt here from the Cadre Harmonise workbook: Nov-Dec surveys take the
+# current Sep-Dec analysis of the survey year, Jul-Aug surveys the Jun-Aug projection flagged for use.
+ch_wb <- readxl::read_excel(file.path(DIR_MERGED, "cadre_harmonise_caf_ipc_mar24_final_ver-2.xlsx"), "Sheet1") |>
+  filter(adm0_pcod2 == "TD", !is.na(adm2_pcod2), reference_year <= 2023) |>
+  mutate(season = case_when(chtype == "current" & reference_label == "Sep-Dec" ~ "SepDec",
+                            chtype == "projected" & reference_label == "Jun-Aug" & usethisperiod == "Y" ~ "JunAug")) |>
+  filter(!is.na(season)) |> group_by(season, reference_year, adm2_pcod2) |> filter(exercise_code == max(exercise_code)) |> ungroup()
+ch_key <- paste(ifelse(x$SvyMonth >= 10, "SepDec", "JunAug"), x$YEAR, x$adm2_ocha)
+ch_exp <- ch_wb$phase_class[match(ch_key, paste(ch_wb$season, ch_wb$reference_year, ch_wb$adm2_pcod2))]
+ch33_ok <- !anyDuplicated(paste(ch_wb$season, ch_wb$reference_year, ch_wb$adm2_pcod2)) && identical(as.numeric(ch_exp), as.numeric(x$phase_class))
+ch_p3 <- function(v, months) round(100 * mean(v[x$SvyMonth %in% months] >= 3, na.rm = TRUE), 1)
+add_check("Merge", "Do-file 33 links each survey to the Cadre Harmonise analysis of its season", pass_if(ch33_ok),
+          sprintf("Phase 3 or worse: %.1f%% of July-August households, %.1f%% of November-December households (before: %.1f%% and %.1f%%)",
+                  ch_p3(x$phase_class, 7:8), ch_p3(x$phase_class, 11:12), ch_p3(x$phase_class_v17, 7:8), ch_p3(x$phase_class_v17, 11:12)),
+          "Every phase as the workbook gives it for the season",
+          "Do-file 12 linked the annual surveys to the January-May analysis and the PDMs to the September-December one (its exercise codes were read the wrong way round), and the 2018 Baseline to January-May 2017. Now: Nov-Dec surveys take the current Sep-Dec analysis of the year, Jul-Aug surveys the Jun-Aug projection flagged for use (merge/33_WFP_Chad_fix_cadre_harmonise_link.do). The former phase is phase_class_v17.")
 miss_ch <- sum(is.na(x$phase_class))
 add_check("Merge", "Every household links to a Cadre Harmonisé phase", pass_if(miss_ch == 0, "warn"), sprintf("%d without a phase", miss_ch), "0",
           sprintf("In %s, where %d of them also have no department, the link's key. The comment in the do-file records 41 unmatched when it was written.",
@@ -910,7 +930,8 @@ inputs <- bind_rows(
                      "25_WFP_Chad_fix_education_activity.do", "25_WFP_Chad_fix_education_activity.R", "26_WFP_Chad_link_diet.R",
                      "27_WFP_Chad_fix_montant_label.do", "28_WFP_Chad_fix_nutrition_awareness.do",
                      "29_WFP_Chad_keep_set_to_missing.do", "29_WFP_Chad_keep_set_to_missing.R", "30_WFP_Chad_fix_coping_2019.do",
-                     "31_WFP_Chad_fix_area_quantity_units.do", "32_WFP_Chad_fix_girls_counts.do"),
+                     "31_WFP_Chad_fix_area_quantity_units.do", "32_WFP_Chad_fix_girls_counts.do",
+                     "33_WFP_Chad_fix_cadre_harmonise_link.do"),
                    function(f) hash_row(file.path(REPO, "merge", f), "Merge code"))),
   bind_rows(lapply(DIET_FILES, function(f) hash_row(file.path(DIR_MERGED, f), "Linked diet file (person level)"))),
   bind_rows(lapply(c("prepare_cost_data.R", "prepare_community_costs.R", "prepare_household_costs.R", "prepare_household_cost_module.R",
