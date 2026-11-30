@@ -21,7 +21,7 @@ DIR_MODULES <- env_dir("WFP_MODULES_DIR", file.path(base, "WFP Resilience datase
 DIR_MERGED <- env_dir("WFP_MERGED_DIR", file.path(base, "2024/WFP/CBA - Chad/data"))
 # The merged file with the 17 modules added in November 2026 (do-files 16 to 20) and the cost module (do-file 21),
 # and the file before the 2026 modules.
-FINAL_FILE <- "WFP_Chad_2018-2023_20261130_v18.dta"
+FINAL_FILE <- "WFP_Chad_2018-2023_20261130_v19.dta"
 PREV_FILE <- "WFP_Chad_2018-2023_20261105_v2.dta"
 REPO <- ".."
 MIN_CELL <- 30
@@ -62,11 +62,14 @@ say("Reading the 10 raw SPSS files...")
 raw <- list()
 for (i in seq_len(nrow(de))) raw[[de$Name[i]]] <- haven::read_sav(file.path(DIR_INPUT, de$Data[i]))
 source_of <- function(ds, v) { s <- hv[hv$NewVariable_Name == v, ds]; if (length(s) && !is.na(s)) s else NA_character_ }
-# IDs as the pipeline builds them: PDM 2022 has no ID column, so the Rmds use the row number.
-raw_ids <- function(ds) {
+# IDs as the pipeline builds them: PDM 2022 has no ID column, so the Rmds use the row number. The k-th row of an ID
+# that the raw file repeats (2021 PDM) is another household, restored by step 34 with the ID "<ID>_k".
+raw_ids0 <- function(ds) {
   if (ds == "Chad_pdm_2022") return(as.character(seq_len(nrow(raw[[ds]]))))
   as.character(raw[[ds]][[source_of(ds, "ID")]])
 }
+unique_ids <- function(ids) { k <- ave(seq_along(ids), ids, FUN = seq_along); ifelse(k > 1, paste0(ids, "_", k), ids) }
+raw_ids <- function(ds) unique_ids(raw_ids0(ds))
 # Value of a raw variable for the merged households of a round, in merged-file order.
 raw_for_round <- function(ds, rawvar) {
   ids <- raw_ids(ds); keep <- !duplicated(ids)
@@ -95,11 +98,14 @@ flow <- bind_rows(lapply(seq_len(nrow(cfg_rounds)), function(i) {
 
 mod_files <- setNames(cfg_modules$file, cfg_modules$module)
 mod_new <- setNames(cfg_modules$stage == 2026, cfg_modules$module)
-read_mod <- function(dir, m) { y <- haven::zap_labels(haven::read_dta(file.path(dir, paste0(mod_files[[m]], ".dta")))); y$ID <- as.character(y$ID); y }
+read_mod <- function(dir, m, suffix = TRUE) { y <- haven::zap_labels(haven::read_dta(file.path(dir, paste0(mod_files[[m]], ".dta"))))
+  y$ID <- if (suffix) unique_ids(as.character(y$ID)) else as.character(y$ID); y }
+# The 14 households of the 2021 PDM restored by step 34 (merge/34_WFP_Chad_restore_repeated_ids.R and .do).
+restored_ids <- as.character(haven::read_dta(file.path(DIR_MODULES, "WFP_Chad_restored_households.dta"), col_select = "ID")$ID)
 # Module files as the merge used them: do-file 12 saved cleaned copies of the first 9; do-files 16 and 17
 # read the others from the module folder and clean them in memory.
 mod_path <- function(m) file.path(if (mod_new[[m]]) DIR_MODULES else DIR_MERGED, paste0(mod_files[[m]], ".dta"))
-adm_pre <- read_mod(DIR_MODULES, "admin")
+adm_pre <- read_mod(DIR_MODULES, "admin", suffix = FALSE)
 
 # Duplicated IDs before the do-file's "duplicates drop ID, force": true duplicates or different interviews?
 dup_groups <- adm_pre |> group_by(ID) |> filter(n() > 1) |>
@@ -118,29 +124,32 @@ add_check("Rows", "No ID is shared across rounds", pass_if(all(dup_groups$n_roun
 # Place and date are not enough: the 2021 PDM has no interview date. Compare the households themselves in the raw
 # files: the head's sex and age and the household size.
 dup_raw <- bind_rows(lapply(names(raw), function(ds) {
-  ids <- raw_ids(ds); d <- unique(ids[duplicated(ids)]); if (!length(d)) return(NULL)
+  ids <- raw_ids0(ds); d <- unique(ids[duplicated(ids)]); if (!length(d)) return(NULL)
   who <- vapply(c("HHHSex", "HHHAge", "HHSize"), function(v) source_of(ds, v), "")
   sig <- do.call(paste, lapply(who[!is.na(who)], function(s) as.character(haven::zap_labels(raw[[ds]][[s]]))))
   bind_rows(lapply(d, function(i) data.frame(dataset = ds, rows = sum(ids == i), same_household = n_distinct(sig[ids == i]) == 1)))
 }))
 dup_lost <- sum(dup_raw$rows[!dup_raw$same_household] - 1)
-add_check("Rows", "Removed duplicates are true repeats of one interview", pass_if(all(dup_raw$same_household), "warn"),
-          sprintf("%d of %d duplicated IDs are the same household", sum(dup_raw$same_household), nrow(dup_raw)), "All the same household",
-          sprintf("All duplicates are in %s. The rows of %d IDs have a different head (sex, age) or household size: different households given one ID. The do-file keeps the first row, so %d households are missing from the merged file.",
-                  rounds_txt(cfg_rounds$round_id[cfg_rounds$dataset %in% dup_raw$dataset]), sum(!dup_raw$same_household), dup_lost))
+dup_kept <- all(unlist(lapply(unique(dup_raw$dataset), function(ds) setdiff(raw_ids(ds), raw_ids0(ds)))) %in% x$ID)
+add_check("Rows", "Rows that share an ID are kept as separate households", pass_if(dup_kept && length(restored_ids) == dup_lost),
+          sprintf("%d IDs with different households; %d extra rows, %d of them in the merged file", sum(!dup_raw$same_household), dup_lost, sum(restored_ids %in% x$ID)), "All in the merged file",
+          sprintf("All repeated IDs are in %s, and their rows have a different head (sex, age) or household size: different households given one ID. Do-file 12 kept the first row; step 34 restores the others with the ID suffix _2 or _3.",
+                  rounds_txt(cfg_rounds$round_id[cfg_rounds$dataset %in% dup_raw$dataset])))
 
 # ---- Merge replay -------------------------------------------------------------------------------
 say("Replaying the 1:1 merge...")
 clean_mods <- lapply(setNames(cfg_modules$module, cfg_modules$module), function(m) read_mod(if (mod_new[[m]]) DIR_MODULES else DIR_MERGED, m))
 # Do-files 16 and 17: first occurrence of each ID, and drop what the master does not have.
+# The master is the administrative file with the 14 households that step 34 restores.
+master_ids <- union(clean_mods$admin$ID, restored_ids)
 new_left_out <- c()
 for (m in names(which(mod_new))) {
   y <- clean_mods[[m]]; y <- y[!duplicated(y$ID), ]
-  new_left_out[m] <- sum(!y$ID %in% clean_mods$admin$ID)
-  clean_mods[[m]] <- y[y$ID %in% clean_mods$admin$ID, ]
+  new_left_out[m] <- sum(!y$ID %in% master_ids)
+  clean_mods[[m]] <- y[y$ID %in% master_ids, ]
 }
 mod_ids <- lapply(clean_mods, `[[`, "ID")
-cur <- mod_ids$admin
+cur <- master_ids
 merge_steps <- bind_rows(lapply(cfg_modules$module, function(m) {
   i <- mod_ids[[m]]
   r <- data.frame(module = m, master_before = length(cur), using_rows = length(i), using_duplicates = sum(duplicated(i)),
@@ -152,7 +161,8 @@ merge_steps <- bind_rows(lapply(cfg_modules$module, function(m) {
 
 module_round <- expand.grid(module = cfg_modules$module, round_id = cfg_rounds$round_id, stringsAsFactors = FALSE) |>
   rowwise() |>
-  mutate(households = sum(x$ID[x$round_id == round_id] %in% mod_ids[[module]]),
+  # Step 34 gives the 14 restored 2021 PDM households every column, so they count for the modules that cover that round.
+  mutate(households = sum(x$ID[x$round_id == round_id] %in% c(mod_ids[[module]], if (any(x$round_id[x$ID %in% mod_ids[[module]]] == "R05")) restored_ids)),
          round_total = sum(x$round_id == round_id), pct = round(100 * households / round_total, 1)) |>
   ungroup()
 
@@ -166,7 +176,7 @@ expected_left_out <- ifelse(names(new_left_out) %in% DERIVED_MODULES, 0, 1)
 add_check("Merge", "New modules leave out only the refused interview", pass_if(all(new_left_out == expected_left_out)),
           sprintf("%s household left out per survey module; %s for the cost module", paste(unique(new_left_out[expected_left_out == 1]), collapse = "/"), paste(new_left_out[expected_left_out == 0], collapse = "/")),
           "1 per survey module, 0 for the cost module",
-          sprintf("Do-files 16 to 20 keep the first of each duplicated ID, as do-file 12 does, and drop the one interview do-file 12 removed. The cost module (do-file 21) is built from the merged file. %d modules checked.", length(new_left_out)))
+          sprintf("Do-files 16 to 20 keep the first of each duplicated ID, as do-file 12 does, and drop the one interview do-file 12 removed; the 14 households with a repeated ID are counted with the master, as step 34 restores them. The cost module (do-file 21) is built from the merged file. %d modules checked.", length(new_left_out)))
 # The modules added in 2026 must not change anything that was already in the merged file, except the answers that
 # do-file 23 corrects on purpose (the coping answers and scores, and the 2022 Annual ABI answers and score) and the
 # answers do-file 25 fills in (education, main activity and 2019 income source of the head; it only fills missing values).
@@ -175,6 +185,8 @@ FIX23_LCS <- c("LhCSIStress1", "LhCSIStress2", "LhCSIStress3", "LhCSIStress4", "
 FIX23_ABI <- c("ABIProteger", "ABIProduction", "ABIdifficultes", "ABIMarches", "ABIGererActifs", "ABIEnvironnement", "ABIutiliseractifs", "ABITensions",
                "HHAssetProtect", "HHAssetProduct", "HHAssetDecHardship", "HHAssetAccess", "HHTrainingAsset", "HHAssetEnv", "HHWorkAsset", "ABIScore")
 prev <- haven::zap_labels(haven::read_dta(file.path(DIR_MERGED, PREV_FILE))); prev$ID <- as.character(prev$ID)
+# These comparisons are with the households of the file before the 2026 modules, in its order; step 34 adds 14 after.
+x_all <- x; x <- x[match(prev$ID, x$ID), ]
 FIX25 <- c("HHHEdu", "HHHMainActivity", "HHSourceIncome")
 # Do-file 28 moves the nutrition awareness answers of the 2019 Annual, 2020 Annual and 2021 PDM from training to FARN.
 FIX28 <- c("FormationRenfCapacite", "FARNcommunaut")
@@ -239,7 +251,7 @@ add_check("Merge", "Do-file 29 keeps the labelled answers the harmonisation set 
           sprintf("%d food sources kept as Other, %s main activity answers on codes 15 to 19, %d raw shock columns", fix29_n,
                   format(sum(x$HHHMainActivity %in% 15:19), big.mark = ","), sum(raw29 %in% names(x))), "Only missing answers filled in",
           "2018 Baseline \"Autre à préciser\" food sources become 11 Other; main activity \"Pas autre\" (15) and the 2019 to 2021 answers without a detailed category (16 to 19) are kept; the 2021 Annual theft and death follow-ups are added raw as *_raw (merge/29_WFP_Chad_keep_set_to_missing.R and .do).")
-rm(prev)
+rm(prev); x <- x_all; rm(x_all)
 # Do-file 33: the phase of the survey's season. Rebuilt here from the Cadre Harmonise workbook: Nov-Dec surveys take the
 # current Sep-Dec analysis of the survey year, Jul-Aug surveys the Jun-Aug projection flagged for use.
 ch_wb <- readxl::read_excel(file.path(DIR_MERGED, "cadre_harmonise_caf_ipc_mar24_final_ver-2.xlsx"), "Sheet1") |>
@@ -940,7 +952,8 @@ inputs <- bind_rows(
                      "27_WFP_Chad_fix_montant_label.do", "28_WFP_Chad_fix_nutrition_awareness.do",
                      "29_WFP_Chad_keep_set_to_missing.do", "29_WFP_Chad_keep_set_to_missing.R", "30_WFP_Chad_fix_coping_2019.do",
                      "31_WFP_Chad_fix_area_quantity_units.do", "32_WFP_Chad_fix_girls_counts.do",
-                     "33_WFP_Chad_fix_cadre_harmonise_link.do"),
+                     "33_WFP_Chad_fix_cadre_harmonise_link.do",
+                     "34_WFP_Chad_restore_repeated_ids.do", "34_WFP_Chad_restore_repeated_ids.R"),
                    function(f) hash_row(file.path(REPO, "merge", f), "Merge code"))),
   bind_rows(lapply(DIET_FILES, function(f) hash_row(file.path(DIR_MERGED, f), "Linked diet file (person level)"))),
   bind_rows(lapply(c("prepare_cost_data.R", "prepare_community_costs.R", "prepare_household_costs.R", "prepare_household_cost_module.R",

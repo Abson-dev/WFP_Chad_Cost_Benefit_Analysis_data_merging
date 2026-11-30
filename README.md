@@ -5,7 +5,7 @@
 ![Shiny](https://img.shields.io/badge/dashboard-R%20Shiny-1F77B4)
 ![Data](https://img.shields.io/badge/survey%20data-not%20included-lightgrey)
 
-This repository builds the household dataset for the cost-benefit analysis (CBA) of WFP's resilience interventions in Chad. It merges **10 survey rounds** into one file of **17,255 households and 776 columns** (305 from the first harmonization, 390 from 19 modules added in November 2026, 44 cost variables per household, 29 workbook variables added back in step 24, the grouped main activity of step 25, 4 raw shock follow-ups of step 29, 2 crop unit indicators of step 31, and the former Cadre Harmonisé phase kept by step 33; the 19 modules are: shocks, shock impact and recovery, assets and livestock, livelihoods, agriculture, crop production and sales, expenditure, disability, education, migration, protection and accountability, debt, social cohesion, climate adaptation, changes credited to the programme, markets, sources of the food eaten, and additions to earlier modules), adds the cost of WFP's assistance to each household, documents the problems found on the way, and checks the result in a dashboard.
+This repository builds the household dataset for the cost-benefit analysis (CBA) of WFP's resilience interventions in Chad. It merges **10 survey rounds** into one file of **17,269 households and 776 columns** (305 from the first harmonization, 390 from 19 modules added in November 2026, 44 cost variables per household, 29 workbook variables added back in step 24, the grouped main activity of step 25, 4 raw shock follow-ups of step 29, 2 crop unit indicators of step 31, and the former Cadre Harmonisé phase kept by step 33; the 19 modules are: shocks, shock impact and recovery, assets and livestock, livelihoods, agriculture, crop production and sales, expenditure, disability, education, migration, protection and accountability, debt, social cohesion, climate adaptation, changes credited to the programme, markets, sources of the food eaten, and additions to earlier modules), adds the cost of WFP's assistance to each household, documents the problems found on the way, and checks the result in a dashboard.
 
 | Part | What it is | Where |
 |---|---|---|
@@ -20,7 +20,7 @@ This repository builds the household dataset for the cost-benefit analysis (CBA)
 
 *The dashboard's Overview page. The estimates in this screenshot are synthetic.*
 
-> **Read this before using the merged file.** An audit found defects in the merged file that change results in several rounds. The latest version is `WFP_Chad_2018-2023_20261130_v18.dta` (30 November 2026), which adds the costs per household, crop production and sales, and the sources of the food eaten to v5, corrects the coping and asset benefit answers (v9), adds back 29 workbook variables that the harmonisation had dropped (v10), and restores the education, main activity and 2019 income source answers that the harmonisation had lost (v11), corrects the label of `Montant` (v12) moves the nutrition awareness answers of three rounds from training to community nutrition (v13), keeps the labelled answers that the harmonisation had set to missing (v14), reads the 2019 Annual coping answers on the scale its analysts used (v15), and converts the 2018 square-metre farm areas to hectares and marks the crop quantities that can be read as kg (v16), sets to missing 46 girls' counts that are money amounts (v17), and links each survey to the Cadre Harmonisé analysis of its season (v18); ten defects are fixed, the others are not yet. See [Known issues](#known-issues).
+> **Read this before using the merged file.** An audit found defects in the merged file that change results in several rounds. The latest version is `WFP_Chad_2018-2023_20261130_v19.dta` (30 November 2026), which adds the costs per household, crop production and sales, and the sources of the food eaten to v5, corrects the coping and asset benefit answers (v9), adds back 29 workbook variables that the harmonisation had dropped (v10), and restores the education, main activity and 2019 income source answers that the harmonisation had lost (v11), corrects the label of `Montant` (v12) moves the nutrition awareness answers of three rounds from training to community nutrition (v13), keeps the labelled answers that the harmonisation had set to missing (v14), reads the 2019 Annual coping answers on the scale its analysts used (v15), and converts the 2018 square-metre farm areas to hectares and marks the crop quantities that can be read as kg (v16), sets to missing 46 girls' counts that are money amounts (v17), links each survey to the Cadre Harmonisé analysis of its season (v18), and restores 14 households of the 2021 PDM that the merge had dropped as duplicates (v19); ten defects are fixed, the others are not yet. See [Known issues](#known-issues).
 
 ## Contents
 
@@ -88,7 +88,10 @@ flowchart LR
     v16 --> d32["Do-file 32<br/>girls counts"]
     d32 --> v17["Merged dataset v17"]
     v17 --> d33["Do-file 33<br/>Cadre Harmonisé by season"]
-    d33 --> final["Merged dataset v18<br/>17,255 households, 776 columns"]
+    d33 --> v18["Merged dataset v18"]
+    v18 --> d34["Step 34<br/>14 households restored"]
+    raw --> d34
+    d34 --> final["Merged dataset v19<br/>17,269 households, 776 columns"]
     final --> app["Dashboard<br/>aggregates and checks"]
     final --> dep["Dataverse package<br/>files by module"]
 ```
@@ -117,6 +120,7 @@ Each fix or extension writes a new file and leaves its input unchanged:
 | `WFP_Chad_2018-2023_20261129_v16.dta` | Do-file 31 | 2018 Baseline farm areas given in square metres of 100 or more (466 answers) converted to hectares in the `AgrArea*` variables; smaller square-metre answers and cordes stay missing there. New `CrpHarvestUnitKg` and `CrpSoldUnitKg`: 1 recorded in kg, 2 recorded under another code but read as kg (2023 PDM tonnes and grams, 2022 Annual area-labelled codes: 1,784 households), 0 another unit. Quantities and unit codes unchanged |
 | `WFP_Chad_2018-2023_20261130_v17.dta` | Do-file 32 | The 46 girls' education counts of 1,000 or more (1,000 to 30,000: money amounts typed in a count, in households of 4 to 13 members) set to missing, after checking that the merged values equalled the raw answers. Supported counts 1 to 6 above the girls at school are kept |
 | `WFP_Chad_2018-2023_20261130_v18.dta` | Do-file 33 | The Cadre Harmonisé link by season. Do-file 12 read the workbook's exercise codes the wrong way round, so the annual surveys (November-December) had the January-May situation and the PDMs (July-August) the September-December one, and the 2018 Baseline January-May 2017. Now November-December surveys take the current September-December analysis of the year and July-August surveys the June-August projection flagged for use. 8,993 households change phase; phase 3 or worse goes from 0-16% to 42-64% in the PDMs (lean season). The former phase is kept as `phase_class_v17` |
+| `WFP_Chad_2018-2023_20261130_v19.dta` | Step 34 | The 14 households of the 2021 PDM that do-file 12 dropped as duplicates: the raw ID (village, enumerator, household number, department) is given to two households 13 times (three once), with different heads and sizes. `34_WFP_Chad_restore_repeated_ids.R` reruns do-files 12 to 33 on copies of the inputs where these IDs are unique, checks that the 17,255 households come out identical, and keeps the 14; do-file 34 adds them, with the ID suffix `_2` or `_3`. The 2021 PDM has 800 households |
 | `WFP_Chad_2018-2023_20261111_v9.dta` | Do-file 23 | Coping answers of R1, R3 and R10 and `LhCSIStress1` in 9 rounds, and the R8 asset benefit answers, taken again from the raw files; coping categories and ABI score recomputed (see [Known issues](#known-issues)) |
 
 ## Survey rounds
@@ -127,7 +131,7 @@ Each fix or extension writes a new file and leaves its input unchanged:
 | R2 | 2019 Annual | Post-harvest | Nov 2019 | 775 |
 | R3 | 2020 PDM | Lean season | Jul to Aug 2020 | 271 |
 | R4 | 2020 Annual | Post-harvest | Jan to Feb 2021 | 1,063 |
-| R5 | 2021 PDM | Lean season | Aug 2021 | 786 |
+| R5 | 2021 PDM | Lean season | Aug 2021 | 800 |
 | R6 | 2021 Annual | Post-harvest | Dec 2021 to Jan 2022 | 1,431 |
 | R7 | 2022 PDM | Lean season | Aug to Sep 2022 | 1,579 |
 | R8 | 2022 Annual | Post-harvest | Dec 2022 to Jan 2023 | 1,712 |
@@ -142,24 +146,24 @@ The merged file has no sampling weights. Figures describe the households surveye
 
 | Module | Source | Rounds | Households | In merged file |
 |---|---|---|---:|---|
-| Administrative | `01_WFP_Chad_Admin.Rmd` | All | 17,255 | Yes |
-| Household | `02_WFP_Chad_HH_data.Rmd` | All | 17,255 | Yes |
-| Assistance | `03_WFP_Chad_Assistance_data.Rmd` | All (no questions at baseline) | 17,255 | Yes |
-| Food consumption (FCS) | `04_WFP_Chad_FCS_data.Rmd` | All | 17,255 | Yes |
-| Livelihood coping (LCS) | `05_WFP_Chad_LhCSI_data.Rmd` | All | 17,255 | Yes |
-| Reduced coping (rCSI) | `06_Chad_WFP_rCSI_data.Rmd` | All | 17,255 | Yes |
-| Asset benefit (ABI) | `07_WFP_Chad_ABI_data.Rmd` | R2 to R10 | 13,276 | Yes |
+| Administrative | `01_WFP_Chad_Admin.Rmd` | All | 17,269 | Yes |
+| Household | `02_WFP_Chad_HH_data.Rmd` | All | 17,269 | Yes |
+| Assistance | `03_WFP_Chad_Assistance_data.Rmd` | All (no questions at baseline) | 17,269 | Yes |
+| Food consumption (FCS) | `04_WFP_Chad_FCS_data.Rmd` | All | 17,269 | Yes |
+| Livelihood coping (LCS) | `05_WFP_Chad_LhCSI_data.Rmd` | All | 17,269 | Yes |
+| Reduced coping (rCSI) | `06_Chad_WFP_rCSI_data.Rmd` | All | 17,269 | Yes |
+| Asset benefit (ABI) | `07_WFP_Chad_ABI_data.Rmd` | R2 to R10 | 13,290 | Yes |
 | Resilience (SERS, RCS) | `08_WFP_Chad_SERS_data.Rmd` | R4, R6 to R10 | 11,444 | Yes |
 | Dietary diversity (HDDS) | `11_WFP_Chad_HDDS_data.Rmd` | R7 to R10 | 8,950 | Yes |
 | Shocks | `16_WFP_Chad_Shocks_data.Rmd` | R6 to R10 | 10,381 | Yes, 2026 |
-| Assets and livestock | `17_WFP_Chad_Assets_data.Rmd` | R1, R2, R4, R5, R7 to R10 | 15,551 | Yes, 2026 |
-| Livelihoods | `18_WFP_Chad_Livelihoods_data.Rmd` | R2, R4, R5, R7 to R10 | 11,572 | Yes, 2026 |
-| Agriculture | `19_WFP_Chad_Agriculture_data.Rmd` | All except R3 | 16,888 | Yes, 2026 |
+| Assets and livestock | `17_WFP_Chad_Assets_data.Rmd` | R1, R2, R4, R5, R7 to R10 | 15,565 | Yes, 2026 |
+| Livelihoods | `18_WFP_Chad_Livelihoods_data.Rmd` | R2, R4, R5, R7 to R10 | 11,586 | Yes, 2026 |
+| Agriculture | `19_WFP_Chad_Agriculture_data.Rmd` | All except R3 | 16,902 | Yes, 2026 |
 | Expenditure | `20_WFP_Chad_Expenditure_data.Rmd` | R6 to R10 | 10,381 | Yes, 2026 |
 | Disability | `21_WFP_Chad_Disability_data.Rmd` | R6 to R10 | 10,263 | Yes, 2026 |
-| Education | `22_WFP_Chad_Education_data.Rmd` | R2, R4 to R10 | 12,994 | Yes, 2026 |
+| Education | `22_WFP_Chad_Education_data.Rmd` | R2, R4 to R10 | 13,008 | Yes, 2026 |
 | Migration | `23_WFP_Chad_Migration_data.Rmd` | R6 to R10 | 10,072 | Yes, 2026 |
-| Protection and accountability | `24_WFP_Chad_Protection_data.Rmd` | R2, R4, R5, R7 to R10 | 9,213 | Yes, 2026 |
+| Protection and accountability | `24_WFP_Chad_Protection_data.Rmd` | R2, R4, R5, R7 to R10 | 9,227 | Yes, 2026 |
 | Debt | `25_WFP_Chad_Debt_data.Rmd` | R1, R6, R8 to R10 | 12,776 | Yes, 2026 |
 | Social cohesion | `26_WFP_Chad_Cohesion_data.Rmd` | R6, R8 to R10 | 8,802 | Yes, 2026 |
 | Climate adaptation | `27_WFP_Chad_Adaptation_data.Rmd` | R6, R8 to R10 | 8,784 | Yes, 2026 |
@@ -167,7 +171,7 @@ The merged file has no sampling weights. Figures describe the households surveye
 | Changes credited to the programme | `29_WFP_Chad_Effects_data.Rmd` | R7 to R10 | 8,950 | Yes, 2026 |
 | Markets | `30_WFP_Chad_Markets_data.Rmd` | R7 to R10 | 8,950 | Yes, 2026 |
 | More accountability questions | `31_WFP_Chad_Accountability_data.Rmd` | R6 to R10 | 10,218 | Yes, 2026 |
-| Additions to earlier modules | `32_WFP_Chad_Additions_data.Rmd` | Various | 17,254 | Yes, 2026 |
+| Additions to earlier modules | `32_WFP_Chad_Additions_data.Rmd` | Various | 17,268 | Yes, 2026 |
 | Child diet (MAD) | `merge/26_WFP_Chad_link_diet.R` | R6 to R10 | 2,197 children aged 6 to 23 months | Separate file, 2026 |
 | Women's diet (MDDW) | `merge/26_WFP_Chad_link_diet.R` | R6 to R10 | 6,452 women aged 15 to 49 | Separate file, 2026 |
 
@@ -177,7 +181,7 @@ MAD and MDDW hold one row per person, so they are kept as two person-level files
 
 ## Known issues
 
-The merge itself holds up: all 17,270 raw rows are accounted for (14 rows with a repeated ID and 1 refused interview removed; the 14 turn out to be different households given the ID of another, so they are missing from the 2021 PDM, see the issue "Households with a repeated ID dropped"), every module joins without unmatched records, and the score formulas are correct. The defects come earlier, from the mapping and recoding of some rounds.
+The merge itself holds up: all 17,270 raw rows are accounted for (1 refused interview removed; the 14 rows with a repeated ID are different households, which step 34 restores), every module joins without unmatched records, and the score formulas are correct. The defects come earlier, from the mapping and recoding of some rounds.
 
 **Fixed in the merged file v11 (16 November 2026), by do-file 25.** Rmd 02 recodes the stacked rounds by exact label text, so every answer whose label it did not expect became missing. The answers are taken again from the raw files; no answer the file already had changes.
 
@@ -235,7 +239,7 @@ You need the source files, R, and Stata.
 1. **Set the folders.** The paths are written into the code, so change them on your computer: `dir_input_data` and `dir_output_data` at the top of each Rmd, and `global input_data` and `global output_data` in each do-file.
 2. **Build the modules.** Knit the Rmds in `harmonization/`, in order. They overwrite the module files in `dir_output_data`. They need `haven`, `labelled`, `tidyverse`, `Hmisc`, `gtsummary`, `readxl`, `foreign`, `sjPlot`, `sjmisc`, `sjlabelled`, `stringr`, `expss` and `plyr`.
 3. **Merge.** From the `merge/` folder, run `12_WFP_Chad_CBA_data_preparation.do`, then `13_WFP_Chad_OriginalAssistenciesVariables.do`. Do-file 12 also needs the Cadre Harmonisé workbook in its data folder, and writes `RCS_table.xlsx` to Stata's working directory. The workbook now holds the rCSI fix and do-file 12 the FCS fix, so do-files 14 and 15 are needed only to fix a file built before them.
-4. **Add the 2026 modules.** Knit Rmds 16 to 34, then run do-files `16_WFP_Chad_add_new_modules.do`, `17_WFP_Chad_add_more_modules.do`, `18_WFP_Chad_add_protection_debt.do`, `19_WFP_Chad_add_cohesion_adaptation.do` `20_WFP_Chad_add_recovery_effects_markets.do`, then, after the costs (`21_WFP_Chad_add_costs.do`, see `costs/`), `22_WFP_Chad_add_crops_food_sources.do`, then `Rscript merge/23_WFP_Chad_fix_coping_ABI.R` and `23_WFP_Chad_fix_coping_ABI.do`, then `Rscript merge/24_WFP_Chad_add_dropped_variables.R` and `24_WFP_Chad_add_dropped_variables.do`, then `Rscript merge/25_WFP_Chad_fix_education_activity.R` and `25_WFP_Chad_fix_education_activity.do`, then `27_WFP_Chad_fix_montant_label.do` and `28_WFP_Chad_fix_nutrition_awareness.do`, then `Rscript merge/29_WFP_Chad_keep_set_to_missing.R` and `29_WFP_Chad_keep_set_to_missing.do`, then `30_WFP_Chad_fix_coping_2019.do` `31_WFP_Chad_fix_area_quantity_units.do` `32_WFP_Chad_fix_girls_counts.do` and `33_WFP_Chad_fix_cadre_harmonise_link.do`, and last `Rscript merge/26_WFP_Chad_link_diet.R`, which writes the two diet files and leaves the merged file unchanged. They read `Chad_Harmonization_extension.xlsx` from the input folder, and save new files without `replace`: delete or rename an existing output first.
+4. **Add the 2026 modules.** Knit Rmds 16 to 34, then run do-files `16_WFP_Chad_add_new_modules.do`, `17_WFP_Chad_add_more_modules.do`, `18_WFP_Chad_add_protection_debt.do`, `19_WFP_Chad_add_cohesion_adaptation.do` `20_WFP_Chad_add_recovery_effects_markets.do`, then, after the costs (`21_WFP_Chad_add_costs.do`, see `costs/`), `22_WFP_Chad_add_crops_food_sources.do`, then `Rscript merge/23_WFP_Chad_fix_coping_ABI.R` and `23_WFP_Chad_fix_coping_ABI.do`, then `Rscript merge/24_WFP_Chad_add_dropped_variables.R` and `24_WFP_Chad_add_dropped_variables.do`, then `Rscript merge/25_WFP_Chad_fix_education_activity.R` and `25_WFP_Chad_fix_education_activity.do`, then `27_WFP_Chad_fix_montant_label.do` and `28_WFP_Chad_fix_nutrition_awareness.do`, then `Rscript merge/29_WFP_Chad_keep_set_to_missing.R` and `29_WFP_Chad_keep_set_to_missing.do`, then `30_WFP_Chad_fix_coping_2019.do` `31_WFP_Chad_fix_area_quantity_units.do` `32_WFP_Chad_fix_girls_counts.do` and `33_WFP_Chad_fix_cadre_harmonise_link.do`, then `Rscript merge/34_WFP_Chad_restore_repeated_ids.R` (it reruns the merge in a temporary folder; needs Stata) and `34_WFP_Chad_restore_repeated_ids.do`, and last `Rscript merge/26_WFP_Chad_link_diet.R`, which writes the two diet files and leaves the merged file unchanged. They read `Chad_Harmonization_extension.xlsx` from the input folder, and save new files without `replace`: delete or rename an existing output first.
 5. **Check.** Refresh the dashboard (below): it recomputes all checks from the new files. Its *Original vs merged* page compares every variable with WFP's raw files, round by round, and downloads as an Excel workbook.
 6. **Package.** From the repository's root, `Rscript deposit/prepare_dataverse_package.R` builds the Dataverse package next to the merged file.
 

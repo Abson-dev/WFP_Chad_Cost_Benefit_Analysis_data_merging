@@ -249,7 +249,7 @@ ok("attention: serious point on a round with a known defect", { rid <- d$flags$r
 ok("attention: 2019 Annual coping is no longer a point to watch", stopifnot(!any(vapply(attention_points(d, "R02", "m"), function(p) p$level == "watch" && grepl("Livelihood coping", p$title), TRUE))))
 
 section("Figures against an independent recomputation from the merged file")
-merged_path <- file.path(Sys.getenv("WFP_MERGED_DIR", "C:/Users/AHema/OneDrive - CGIAR/Desktop/2024/WFP/CBA - Chad/data"), "WFP_Chad_2018-2023_20261130_v18.dta")
+merged_path <- file.path(Sys.getenv("WFP_MERGED_DIR", "C:/Users/AHema/OneDrive - CGIAR/Desktop/2024/WFP/CBA - Chad/data"), "WFP_Chad_2018-2023_20261130_v19.dta")
 if (file.exists(merged_path) && !demo_mode()) {
   x <- haven::zap_labels(haven::read_dta(merged_path))
   x$rid <- sprintf("R%02d", x$ROUND)
@@ -292,21 +292,22 @@ if (file.exists(merged_path) && !demo_mode()) {
   ok("claim: regions change", stopifnot(sum(x$rid == "R01" & x$ADMIN1Name == "Wadi Fira") == 629, sum(x$rid == "R09" & x$ADMIN1Name == "Wadi Fira") == 11, sum(x$rid == "R10" & x$ADMIN1Name == "Wadi Fira") == 0, all(x$rid[x$ADMIN1Name == "Ennedi Est"] == "R10")))
   ok("claim: female-headed 39% to 59%", stopifnot(round(min(nat$female_head_m)) == 39, round(max(nat$female_head_m)) == 59))
   ok("claim: 35 without phase or department", stopifnot(sum(is.na(x$phase_class)) == 35, sum(x$ADMIN2Name == "" | is.na(x$ADMIN2Name)) == 35, all(x$rid[is.na(x$phase_class)] == "R03")))
-  ok("claim: the 13 repeated IDs of the 2021 PDM are different households (14 dropped)", stopifnot(
-     grepl("^0 of 13 duplicated IDs are the same household", d$checks$result[d$checks$check == "Removed duplicates are true repeats of one interview"]),
-     grepl("14 households are missing", d$checks$detail[d$checks$check == "Removed duplicates are true repeats of one interview"])))
+  ok("claim: the 13 repeated IDs of the 2021 PDM are kept as 14 separate households (step 34)", {
+     z <- d$checks[d$checks$check == "Rows that share an ID are kept as separate households", ]
+     stopifnot(nrow(z) == 1, z$status == "pass", grepl("^13 IDs with different households; 14 extra rows, 14 of them in the merged file", z$observed))
+  })
   ok("claim: every coded variable is a consistent recode, apart from the food for assets rule", {
      z <- d$checks[d$checks$check == "Every coded variable is a consistent recode of its raw column, or follows a known rule", ]
-     stopifnot(z$status == "pass", grepl("5 follow a known rule; 0 unexplained", z$result), grepl("452 households", z$detail))
+     stopifnot(z$status == "pass", nrow(z) == 1, grepl("5 follow a known rule; 0 unexplained", z$observed), grepl("452 households", z$detail))
   })
-  ok("claim: 14 + 1 rows removed", stopifnot(sum(d$rounds$duplicates_removed) == 14, sum(d$rounds$empty_removed) == 1, sum(d$rounds$raw_rows) == 17270, d$rounds$duplicates_removed[d$rounds$round_id == "R05"] == 14))
+  ok("claim: 0 + 1 rows removed; the 14 rows with a repeated ID are restored (step 34)", stopifnot(sum(d$rounds$duplicates_removed) == 0, sum(d$rounds$empty_removed) == 1, sum(d$rounds$raw_rows) == 17270, d$rounds$final_rows[d$rounds$round_id == "R05"] == 800, sum(grepl("_[23]$", x$ID)) == 14))
   ok("claim: 14 dates outside, 10 missing, in 5 rounds", stopifnot(sum(d$rounds$dates_outside) == 14, sum(d$rounds$dates_missing) == 10, sum(d$rounds$dates_outside > 0) == 5))
   ok("claim: cash for assets shares", { y <- d$assistance[d$assistance$variable == "ArgentContreTravail" & d$assistance$answered > 0, ]; stopifnot(all(round(y$yes_pct[y$round_id %in% c("R02", "R03")]) == c(98, 99)), round(min(y$yes_pct)) == 68, round(max(y$yes_pct[!y$round_id %in% c("R02", "R03")])) == 94) })
   ok("claim: 88 assistance pairs same", stopifnot(nrow(d$assistance_audit) == 88, all(d$assistance_audit$pct_same == 100)))
   ok("claim: the corrected Table 1 matches the data", stopifnot(nrow(d$assistance_documented) == 0))
   ok("claim: nutrition awareness is FARN, not training, in R02, R04, R05 (do-file 28)", {
     m <- x$rid %in% c("R02", "R04", "R05")
-    stopifnot(all(is.na(x$FormationRenfCapacite[m])), sum(!is.na(x$FARNcommunaut[m])) == 2622, all(is.na(x$cost_farn_xaf[m])),
+    stopifnot(all(is.na(x$FormationRenfCapacite[m])), sum(!is.na(x$FARNcommunaut[m])) == 2636, all(is.na(x$cost_farn_xaf[m])),
               d$checks$status[d$checks$check == "Do-file 28 moves only the nutrition awareness answers"] == "pass")
   })
   ok("claim: 2019 Annual emergency coping is 14.6% (do-file 30)", stopifnot(sum(x$Max_coping_behaviourFS[x$rid == "R02"] == 4) == 113, sum(x$rid == "R02") == 775,
@@ -317,8 +318,8 @@ if (file.exists(merged_path) && !demo_mode()) {
     stopifnot(length(src) == 9, sum(vapply(src, function(v) sum(x[[v]] == 11, na.rm = TRUE), 0)) == 54,
               all(unlist(lapply(src, function(v) x$rid[x[[v]] %in% 11])) == "R01"),
               sum(x$HHHMainActivity == 15, na.rm = TRUE) == 133, sum(x$HHHMainActivityGroup == 10, na.rm = TRUE) == 133,
-              sum(x$HHHMainActivity %in% 16:19) == 2432, all(x$rid[x$HHHMainActivity %in% 16:19] %in% c("R02", "R04", "R05")),
-              sum(!is.na(x$HHHMainActivity[x$rid %in% c("R02", "R04", "R05")])) == 2622,
+              sum(x$HHHMainActivity %in% 16:19) == 2445, all(x$rid[x$HHHMainActivity %in% 16:19] %in% c("R02", "R04", "R05")),
+              sum(!is.na(x$HHHMainActivity[x$rid %in% c("R02", "R04", "R05")])) == 2636,
               all(vapply(c("ShkImpFood_Theft_raw", "ShkRecNow_Theft_raw", "ShkRec1y_Theft_raw", "ShkRec1y_Death_raw"),
                          function(v) sum(!is.na(x[[v]])) == 1431 && all(x$rid[!is.na(x[[v]])] == "R06"), TRUE)),
               sum(!is.na(x$ShkImpFood_Theft[x$rid == "R06"])) == 80,
@@ -337,7 +338,7 @@ if (file.exists(merged_path) && !demo_mode()) {
      d$checks$status[d$checks$check == "Do-file 32 sets only the girls' counts of 1,000 or more to missing"] == "pass"))
   ok("claim: do-file 33 links each survey to its season's Cadre Harmonise analysis", stopifnot(
      all(x$reference_label[x$SvyMonth %in% 7:8 & !is.na(x$phase_class)] == "Jun-Aug"), all(x$reference_label[x$SvyMonth %in% 11:12] == "Sep-Dec"),
-     all(x$reference_year[!is.na(x$phase_class)] == x$YEAR[!is.na(x$phase_class)]), sum(x$phase_class != x$phase_class_v17, na.rm = TRUE) == 8993,
+     all(x$reference_year[!is.na(x$phase_class)] == x$YEAR[!is.na(x$phase_class)]), sum(x$phase_class != x$phase_class_v17, na.rm = TRUE) == 8998,
      d$checks$status[d$checks$check == "Do-file 33 links each survey to the Cadre Harmonise analysis of its season"] == "pass"))
   ok("claim: 216 households with a crop area above 100, up to 40,000", {
     a <- as.matrix(x[, paste0("CrpArea_", crops)]); stopifnot(sum(rowSums(a > 100, na.rm = TRUE) > 0) == 216, max(a, na.rm = TRUE) == 40000) })
