@@ -19,7 +19,7 @@ DIR_MERGED <- Sys.getenv("WFP_MERGED_DIR", "C:/Users/AHema/OneDrive - CGIAR/Desk
 # (merge/16), expenditure, disability, education and migration (merge/17), protection and debt (merge/18),
 # social cohesion and climate adaptation (merge/19), shock impact, programme effects, markets, accountability and
 # additions to earlier modules (merge/20), and the costs per household (merge/21, built by the scripts of costs/)
-FINAL_FILE <- "WFP_Chad_2018-2023_20261129_v16.dta"
+FINAL_FILE <- "WFP_Chad_2018-2023_20261130_v17.dta"
 OUT <- file.path(DIR_MERGED, "dataverse_deposit")
 PRIVATE <- file.path(DIR_MERGED, "dataverse_deposit_private")
 dir.create(OUT, showWarnings = FALSE); dir.create(PRIVATE, showWarnings = FALSE)
@@ -113,7 +113,7 @@ CAPS["MigNumber"] <- 10
 COARSENED["MigNumber"] <- "Top-coded at 10 migrants: larger numbers are rare and identify households."
 for (v in grep("^EduGirls(Primary|Secondary)(Supported)?$|^EduGirlsSupportedPast$", ALL, value = TRUE)) {
   CAPS[v] <- 5
-  COARSENED[v] <- "Top-coded at 5 girls: larger numbers are rare, and values up to 30,000 are amounts entered by mistake."
+  COARSENED[v] <- "Top-coded at 5 girls: larger numbers are rare. The 46 values of 1,000 to 30,000, amounts entered by mistake, are missing in the merged file (do-file 32)."
 }
 # Costs per household. Community costs are the same for every household of a village and year, so they would point
 # to the village: they are replaced by the mean of the household's department, round and participation group (the

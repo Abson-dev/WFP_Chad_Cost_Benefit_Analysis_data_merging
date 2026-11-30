@@ -21,7 +21,7 @@ DIR_MODULES <- env_dir("WFP_MODULES_DIR", file.path(base, "WFP Resilience datase
 DIR_MERGED <- env_dir("WFP_MERGED_DIR", file.path(base, "2024/WFP/CBA - Chad/data"))
 # The merged file with the 17 modules added in November 2026 (do-files 16 to 20) and the cost module (do-file 21),
 # and the file before the 2026 modules.
-FINAL_FILE <- "WFP_Chad_2018-2023_20261129_v16.dta"
+FINAL_FILE <- "WFP_Chad_2018-2023_20261130_v17.dta"
 PREV_FILE <- "WFP_Chad_2018-2023_20261105_v2.dta"
 REPO <- ".."
 MIN_CELL <- 30
@@ -589,10 +589,21 @@ add_check("New modules", "The cognition question is the one mapped to DisCogniti
           sprintf("%d of 5 rounds label it cognitive", sum(grepl("cognitiv", cog, ignore.case = TRUE))), "Labelled in every round",
           "Its raw name, difficultes_entendre, suggests hearing, but hearing is asked separately (difficultes_audition), and the 2023 labels describe memory or concentration. The 2021 and 2022 files have no question labels to confirm it.")
 girls_bad <- sum(x$EduGirlsPrimarySupported > x$EduGirlsPrimary, na.rm = TRUE) + sum(x$EduGirlsSecondarySupported > x$EduGirlsSecondary, na.rm = TRUE)
-girls_amount <- sum(x$EduGirlsPrimarySupported >= 100 | x$EduGirlsSecondarySupported >= 100 | x$EduGirlsSecondary >= 100, na.rm = TRUE)
+GIRLS <- c("EduGirlsPrimary", "EduGirlsSecondary", "EduGirlsPrimarySupported", "EduGirlsSecondarySupported", "EduGirlsSupportedPast")
+girls_max <- max(c(x$EduGirlsPrimarySupported - x$EduGirlsPrimary, x$EduGirlsSecondarySupported - x$EduGirlsSecondary), na.rm = TRUE)
 add_check("New modules", "Girls supported do not outnumber girls at school", pass_if(girls_bad == 0, "warn"), sprintf("%d households", girls_bad), "0",
-          sprintf("%d households have 100 or more girls, up to %s: money amounts entered in a count. The Dataverse package top-codes these counts at 5.", girls_amount,
-                  format(max(c(x$EduGirlsPrimarySupported, x$EduGirlsSecondarySupported, x$EduGirlsSecondary), na.rm = TRUE), big.mark = ",")))
+          sprintf("By 1 to %d girls; kept as reported, as they can be real (for example supported girls outside the 9 to 15 age range of the primary count). The 46 values of 1,000 or more, money amounts typed in a count, are missing since do-file 32.", girls_max))
+# Do-file 32: the girls' counts of 1,000 or more are missing; every other value is its raw answer.
+girls32 <- bind_rows(lapply(c(Chad_ea_2021 = "R06", Chad_pdm_2022 = "R07", Chad_ea_2022 = "R08", Chad_pdm_2023 = "R09", Chad_ea_2023 = "R10") |> names(), function(ds) {
+  rid <- cfg_rounds$round_id[cfg_rounds$dataset == ds]; here <- x$round_id == rid
+  bind_rows(lapply(GIRLS, function(v) { s <- ext[ext$NewVariable_Name == v, ds]; if (!length(s) || is.na(s)) return(NULL)
+    r <- suppressWarnings(as.numeric(raw_for_round(ds, s))); m <- x[[v]][here]; big <- !is.na(r) & r >= 1000
+    data.frame(big = sum(big), big_missing = sum(big & is.na(m)), other_same = sum(!big & ((is.na(r) & is.na(m)) | (!is.na(r) & !is.na(m) & r == m))), other = sum(!big)) }))
+}))
+girls32_ok <- sum(girls32$big) == 46 && all(girls32$big_missing == girls32$big) && all(girls32$other_same == girls32$other)
+add_check("Merge", "Do-file 32 sets only the girls' counts of 1,000 or more to missing", pass_if(girls32_ok),
+          sprintf("%d of %d values of 1,000 or more missing; every other value equals its raw answer", sum(girls32$big_missing), sum(girls32$big)), "46 missing, the rest as raw",
+          "Money amounts typed in the counts of girls at school and supported, 2021 Annual to 2023 Annual (merge/32_WFP_Chad_fix_girls_counts.do). Checked against the raw files before the change: the merged values equalled the raw answers.")
 area_big <- sum(x$AgrAreaCultivated > 100 | x$AgrAreaOwned > 100, na.rm = TRUE)
 add_check("New modules", "Farm areas are plausible in hectares", pass_if(area_big == 0, "warn"), sprintf("%d households above 100 ha", area_big), "0",
           sprintf("The 2022 and 2023 questionnaires record no unit; the areas are taken as hectares (median %.1f). The largest, up to %s, are probably square metres.",
@@ -899,7 +910,7 @@ inputs <- bind_rows(
                      "25_WFP_Chad_fix_education_activity.do", "25_WFP_Chad_fix_education_activity.R", "26_WFP_Chad_link_diet.R",
                      "27_WFP_Chad_fix_montant_label.do", "28_WFP_Chad_fix_nutrition_awareness.do",
                      "29_WFP_Chad_keep_set_to_missing.do", "29_WFP_Chad_keep_set_to_missing.R", "30_WFP_Chad_fix_coping_2019.do",
-                     "31_WFP_Chad_fix_area_quantity_units.do"),
+                     "31_WFP_Chad_fix_area_quantity_units.do", "32_WFP_Chad_fix_girls_counts.do"),
                    function(f) hash_row(file.path(REPO, "merge", f), "Merge code"))),
   bind_rows(lapply(DIET_FILES, function(f) hash_row(file.path(DIR_MERGED, f), "Linked diet file (person level)"))),
   bind_rows(lapply(c("prepare_cost_data.R", "prepare_community_costs.R", "prepare_household_costs.R", "prepare_household_cost_module.R",
