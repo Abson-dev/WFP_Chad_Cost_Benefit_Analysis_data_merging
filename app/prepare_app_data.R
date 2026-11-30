@@ -115,10 +115,19 @@ add_check("Rows", "Every round keeps one survey and year", pass_if(all(table(pas
           n_distinct(paste(x$YEAR, x$SURVEY, x$ROUND)), "10 combinations")
 add_check("Rows", "No ID is shared across rounds", pass_if(all(dup_groups$n_rounds == 1)), sum(dup_groups$n_rounds > 1), "0 IDs",
           "The merge is 1:1 on ID alone, so an ID reused across rounds would silently merge two households.")
-add_check("Rows", "Removed duplicates are true repeats of one interview", pass_if(all(dup_groups$same), "warn"),
-          sprintf("%d of %d duplicated IDs identical", sum(dup_groups$same), nrow(dup_groups)), "All identical",
-          sprintf("All duplicates are in %s. %d ID has rows with a different place or date; the do-file keeps the first row.",
-                  paste(unique(dup_groups$round), collapse = ", "), sum(!dup_groups$same)))
+# Place and date are not enough: the 2021 PDM has no interview date. Compare the households themselves in the raw
+# files: the head's sex and age and the household size.
+dup_raw <- bind_rows(lapply(names(raw), function(ds) {
+  ids <- raw_ids(ds); d <- unique(ids[duplicated(ids)]); if (!length(d)) return(NULL)
+  who <- vapply(c("HHHSex", "HHHAge", "HHSize"), function(v) source_of(ds, v), "")
+  sig <- do.call(paste, lapply(who[!is.na(who)], function(s) as.character(haven::zap_labels(raw[[ds]][[s]]))))
+  bind_rows(lapply(d, function(i) data.frame(dataset = ds, rows = sum(ids == i), same_household = n_distinct(sig[ids == i]) == 1)))
+}))
+dup_lost <- sum(dup_raw$rows[!dup_raw$same_household] - 1)
+add_check("Rows", "Removed duplicates are true repeats of one interview", pass_if(all(dup_raw$same_household), "warn"),
+          sprintf("%d of %d duplicated IDs are the same household", sum(dup_raw$same_household), nrow(dup_raw)), "All the same household",
+          sprintf("All duplicates are in %s. The rows of %d IDs have a different head (sex, age) or household size: different households given one ID. The do-file keeps the first row, so %d households are missing from the merged file.",
+                  rounds_txt(cfg_rounds$round_id[cfg_rounds$dataset %in% dup_raw$dataset]), sum(!dup_raw$same_household), dup_lost))
 
 # ---- Merge replay -------------------------------------------------------------------------------
 say("Replaying the 1:1 merge...")

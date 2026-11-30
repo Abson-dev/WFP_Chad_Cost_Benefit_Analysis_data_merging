@@ -292,6 +292,9 @@ if (file.exists(merged_path) && !demo_mode()) {
   ok("claim: regions change", stopifnot(sum(x$rid == "R01" & x$ADMIN1Name == "Wadi Fira") == 629, sum(x$rid == "R09" & x$ADMIN1Name == "Wadi Fira") == 11, sum(x$rid == "R10" & x$ADMIN1Name == "Wadi Fira") == 0, all(x$rid[x$ADMIN1Name == "Ennedi Est"] == "R10")))
   ok("claim: female-headed 39% to 59%", stopifnot(round(min(nat$female_head_m)) == 39, round(max(nat$female_head_m)) == 59))
   ok("claim: 35 without phase or department", stopifnot(sum(is.na(x$phase_class)) == 35, sum(x$ADMIN2Name == "" | is.na(x$ADMIN2Name)) == 35, all(x$rid[is.na(x$phase_class)] == "R03")))
+  ok("claim: the 13 repeated IDs of the 2021 PDM are different households (14 dropped)", stopifnot(
+     grepl("^0 of 13 duplicated IDs are the same household", d$checks$result[d$checks$check == "Removed duplicates are true repeats of one interview"]),
+     grepl("14 households are missing", d$checks$detail[d$checks$check == "Removed duplicates are true repeats of one interview"])))
   ok("claim: 14 + 1 rows removed", stopifnot(sum(d$rounds$duplicates_removed) == 14, sum(d$rounds$empty_removed) == 1, sum(d$rounds$raw_rows) == 17270, d$rounds$duplicates_removed[d$rounds$round_id == "R05"] == 14))
   ok("claim: 14 dates outside, 10 missing, in 5 rounds", stopifnot(sum(d$rounds$dates_outside) == 14, sum(d$rounds$dates_missing) == 10, sum(d$rounds$dates_outside > 0) == 5))
   ok("claim: cash for assets shares", { y <- d$assistance[d$assistance$variable == "ArgentContreTravail" & d$assistance$answered > 0, ]; stopifnot(all(round(y$yes_pct[y$round_id %in% c("R02", "R03")]) == c(98, 99)), round(min(y$yes_pct)) == 68, round(max(y$yes_pct[!y$round_id %in% c("R02", "R03")])) == 94) })

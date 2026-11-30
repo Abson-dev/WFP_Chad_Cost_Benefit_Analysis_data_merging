@@ -177,7 +177,7 @@ MAD and MDDW hold one row per person, so they are kept as two person-level files
 
 ## Known issues
 
-The merge itself holds up: all 17,270 raw rows are accounted for (14 duplicates and 1 refused interview removed), every module joins without unmatched records, and the score formulas are correct. The defects come earlier, from the mapping and recoding of some rounds.
+The merge itself holds up: all 17,270 raw rows are accounted for (14 rows with a repeated ID and 1 refused interview removed; the 14 turn out to be different households given the ID of another, so they are missing from the 2021 PDM, see the issue "Households with a repeated ID dropped"), every module joins without unmatched records, and the score formulas are correct. The defects come earlier, from the mapping and recoding of some rounds.
 
 **Fixed in the merged file v11 (16 November 2026), by do-file 25.** Rmd 02 recodes the stacked rounds by exact label text, so every answer whose label it did not expect became missing. The answers are taken again from the raw files; no answer the file already had changes.
 
