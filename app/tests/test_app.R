@@ -205,7 +205,7 @@ ok("original: every exclusion has a reason, and is used", {
 ok("original: the 29 variables of step 24 reach the merged file", stopifnot(all(c("RESPAge", "RESPSex", "RESPConsent", "SCIEvolRessSociales",
    "EpargnePieds", "ABISexparticipant", "ExpFoodShareAnalysts", "DebutAssistance") %in% d$merged_columns$variable)))
 ok("original: respondent sex recoded to the HHHSex scale in 2023", stopifnot(any(oc$variable == "RESPSex" & oc$round_id == "R10" & oc$raw_code == 0 & oc$merged_code == 1)))
-ok("original: the checks are on the Validation page", stopifnot(sum(d$checks$group == "Original files") == 6,
+ok("original: the checks are on the Validation page", stopifnot(sum(d$checks$group == "Original files") == 7,
    d$checks$status[grepl("^FCS and rCSI from the raw items", d$checks$check)] == "pass"))
 ok("original: every labelled answer set to missing has a documented rule", stopifnot(nrow(d$ovm_lost) > 0, !any(grepl("^Not documented", d$ovm_lost$reason)),
    d$checks$status[grepl("^No labelled raw answer becomes missing", d$checks$check)] == "pass"))
@@ -295,6 +295,10 @@ if (file.exists(merged_path) && !demo_mode()) {
   ok("claim: the 13 repeated IDs of the 2021 PDM are different households (14 dropped)", stopifnot(
      grepl("^0 of 13 duplicated IDs are the same household", d$checks$result[d$checks$check == "Removed duplicates are true repeats of one interview"]),
      grepl("14 households are missing", d$checks$detail[d$checks$check == "Removed duplicates are true repeats of one interview"])))
+  ok("claim: every coded variable is a consistent recode, apart from the food for assets rule", {
+     z <- d$checks[d$checks$check == "Every coded variable is a consistent recode of its raw column, or follows a known rule", ]
+     stopifnot(z$status == "pass", grepl("5 follow a known rule; 0 unexplained", z$result), grepl("452 households", z$detail))
+  })
   ok("claim: 14 + 1 rows removed", stopifnot(sum(d$rounds$duplicates_removed) == 14, sum(d$rounds$empty_removed) == 1, sum(d$rounds$raw_rows) == 17270, d$rounds$duplicates_removed[d$rounds$round_id == "R05"] == 14))
   ok("claim: 14 dates outside, 10 missing, in 5 rounds", stopifnot(sum(d$rounds$dates_outside) == 14, sum(d$rounds$dates_missing) == 10, sum(d$rounds$dates_outside > 0) == 5))
   ok("claim: cash for assets shares", { y <- d$assistance[d$assistance$variable == "ArgentContreTravail" & d$assistance$answered > 0, ]; stopifnot(all(round(y$yes_pct[y$round_id %in% c("R02", "R03")]) == c(98, 99)), round(min(y$yes_pct)) == 68, round(max(y$yes_pct[!y$round_id %in% c("R02", "R03")])) == 94) })

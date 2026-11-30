@@ -63,6 +63,9 @@ for (i in seq_len(nrow(cfg_rounds))) {
     n_mer <- if (!is.null(mer)) sum(ovm_nonmiss(mer)) else NA_integer_
     same <- if (any(k)) sum(a[k] == b[k]) else NA_integer_
     pct <- if (any(k)) round(100 * mean(a[k] == b[k]), 1) else NA_real_
+    # A recode gives each raw code one merged code. Households whose merged code is not the usual one for their raw
+    # code point to a conditional rule or misaligned households (coded variables only).
+    incons <- if (any(k) && length(unique(a[k])) <= 30) { t <- table(a[k], b[k]); sum(k) - sum(apply(t, 1, max)) } else NA_integer_
     # An exclusion applies in its rounds, also when the variable exists in the merged file for other rounds.
     ex <- ovm_exclusion(v, rid)
     if (!is.null(ex) && in_merged && any(ovm_nonmiss(xr[[v]]))) stop(v, " is listed as left out in ", rid, " but has answers there.", call. = FALSE)
@@ -80,7 +83,7 @@ for (i in seq_len(nrow(cfg_rounds))) {
       raw_answered = n_raw, merged_answered = n_mer,
       raw_mean = sr[1], merged_mean = sm[1], raw_median = sr[2], merged_median = sm[2],
       raw_min = sr[3], merged_min = sm[3], raw_max = sr[4], merged_max = sm[4],
-      compared = sum(k), same_value = same, pct_same = pct, status = status,
+      compared = sum(k), same_value = same, pct_same = pct, recode_inconsistent = incons, status = status,
       note = if (is.null(ex)) NA_character_ else if (!is.na(ex$merged_as)) paste0("Merged as ", ex$merged_as, ". ", ex$reason) else ex$reason,
       stringsAsFactors = FALSE)
 
@@ -211,6 +214,19 @@ add_check("Original files", "No labelled raw answer becomes missing in the merge
 add_check("Original files", "Every documented missing-answer rule is still needed", pass_if(!length(unused_rules), "warn"),
           sprintf("%d unused", length(unused_rules)), "0",
           if (length(unused_rules)) paste("Unused:", paste(ovm_documented$variable[unused_rules], collapse = ", ")) else "")
+# Every coded variable is a consistent recode of its raw column (one merged code per raw code), except where a known
+# rule uses another answer.
+OVM_CONDITIONAL <- data.frame(variable = "ArgentContreTravail", rounds = "R06 R07 R08 R09 R10",
+                              reason = "Yes to food for assets counts as Yes to cash for assets (WFP Chad; do-file 13)")
+cond_rule <- function(v, rid) any(OVM_CONDITIONAL$variable == v & vapply(strsplit(OVM_CONDITIONAL$rounds, " "), function(r) rid %in% r, TRUE))
+incons <- ovm_variables[!is.na(ovm_variables$recode_inconsistent) & ovm_variables$recode_inconsistent > 0, ]
+incons_ok <- mapply(cond_rule, incons$variable, incons$round_id)
+coded_n <- sum(!is.na(ovm_variables$recode_inconsistent))
+add_check("Original files", "Every coded variable is a consistent recode of its raw column, or follows a known rule", pass_if(all(incons_ok)),
+          sprintf("%d of %d coded variable-rounds consistent; %d follow a known rule; %d unexplained", coded_n - nrow(incons), coded_n, sum(incons_ok), sum(!incons_ok)), "0 unexplained",
+          if (any(!incons_ok)) paste("Unexplained:", paste(head(paste(incons$variable, incons$round_id)[!incons_ok], 15), collapse = ", ")) else
+            sprintf("Each raw code becomes one merged code, so differences between raw and merged values are recodes, not misaligned households. Known rule: %s (%s households, %s).",
+                    OVM_CONDITIONAL$reason[1], format(sum(incons$recode_inconsistent[incons_ok]), big.mark = ","), gsub(" ", ", ", OVM_CONDITIONAL$rounds[1])))
 # Answers are counted by raw label; text answers are summarised to their label, which can hold a respondent's words:
 # only coded answers are written with their label, text answers with their count.
 ovm_lost_out <- ovm_lost |>
