@@ -21,7 +21,7 @@ DIR_MODULES <- env_dir("WFP_MODULES_DIR", file.path(base, "WFP Resilience datase
 DIR_MERGED <- env_dir("WFP_MERGED_DIR", file.path(base, "2024/WFP/CBA - Chad/data"))
 # The merged file with the 17 modules added in November 2026 (do-files 16 to 20) and the cost module (do-file 21),
 # and the file before the 2026 modules.
-FINAL_FILE <- "WFP_Chad_2018-2023_20261127_v15.dta"
+FINAL_FILE <- "WFP_Chad_2018-2023_20261129_v16.dta"
 PREV_FILE <- "WFP_Chad_2018-2023_20261105_v2.dta"
 REPO <- ".."
 MIN_CELL <- 30
@@ -197,6 +197,21 @@ fix30_ok <- all(vapply(FIX23_LCS[startsWith(FIX23_LCS, "LhCSI")], function(v) {
 add_check("Merge", "Do-file 30 reads the 2019 Annual coping answers on their analysts' scale", pass_if(fix30_ok),
           sprintf("Emergency coping in 2019 Annual: %.1f%%", 100 * mean(x$Max_coping_behaviourFS[r02] == 4)), "Every answer its raw code, recoded",
           "The 2019 Annual coping codes are read on the 1 Yes / 2 No need / 3 Already exhausted scale, as the analysts' variables of the raw file count them (merge/30_WFP_Chad_fix_coping_2019.do).")
+# Do-file 31: 2018 areas in square metres of 100 or more become hectares; CrpHarvestUnitKg and CrpSoldUnitKg say
+# whether crop quantities can be read as kg.
+AREAS31 <- c("AgrAreaCultivated", "AgrAreaFoodCrops", "AgrAreaCashCrops", "AgrAreaGardening", "AgrAreaOwned")
+b31 <- x$ROUND == 1
+area31_ok <- all(vapply(AREAS31, function(a) {
+  u <- x[[paste0(a, "Unit")]][b31]; r <- x[[paste0(a, "Reported")]][b31]; h <- x[[a]][b31]
+  m2 <- u %in% 2 & !is.na(r) & r >= 100; ha <- !is.na(r) & (u %in% 1 | r == 0)
+  isTRUE(all.equal(h[m2], r[m2] / 10000)) && isTRUE(all.equal(h[ha & !m2], r[ha & !m2])) && all(is.na(h[!m2 & !ha])) }, TRUE))
+area31_n <- sum(vapply(AREAS31, function(a) sum(x[[paste0(a, "Unit")]][b31] %in% 2 & x[[paste0(a, "Reported")]][b31] >= 100, na.rm = TRUE), 0))
+kg_rule <- function(u, r) ifelse(is.na(u), NA, ifelse(u == 1, 1, ifelse((r == 9 & u %in% c(3, 4)) | (r == 8 & u %in% 71:73), 2, 0)))
+kg31_ok <- all(c("CrpHarvestUnitKg", "CrpSoldUnitKg") %in% names(x)) &&
+  identical(as.numeric(x$CrpHarvestUnitKg), as.numeric(kg_rule(x$CrpHarvestUnit, x$ROUND))) && identical(as.numeric(x$CrpSoldUnitKg), as.numeric(kg_rule(x$CrpSoldUnit, x$ROUND)))
+add_check("Merge", "Do-file 31 converts the 2018 square metres and marks the kg crop quantities", pass_if(area31_ok && kg31_ok),
+          sprintf("%d square-metre areas converted; %s households with crop quantities read as kg under another code", area31_n, format(sum(x$CrpHarvestUnitKg == 2, na.rm = TRUE), big.mark = ",")),
+          "As the rules", "2018 areas: hectares, and square metres of 100 or more divided by 10,000; smaller square-metre answers and cordes stay missing. Kg: 1 recorded in kg, 2 the 2023 PDM tonnes and grams codes and the 2022 Annual area-labelled codes, 0 other units (merge/31_WFP_Chad_fix_area_quantity_units.do).")
 fix25_ok <- vapply(FIX25, function(v) { a <- prev[[v]]; b <- x[[v]]; all(is.na(a) | (!is.na(b) & a == b)) }, TRUE)
 fix25_n <- sum(vapply(FIX25, function(v) sum(is.na(prev[[v]]) & !is.na(x[[v]])), 0L))
 add_check("Merge", "Do-file 25 only fills in lost answers", pass_if(all(fix25_ok)),
@@ -883,7 +898,8 @@ inputs <- bind_rows(
                      "24_WFP_Chad_add_dropped_variables.do", "24_WFP_Chad_add_dropped_variables.R",
                      "25_WFP_Chad_fix_education_activity.do", "25_WFP_Chad_fix_education_activity.R", "26_WFP_Chad_link_diet.R",
                      "27_WFP_Chad_fix_montant_label.do", "28_WFP_Chad_fix_nutrition_awareness.do",
-                     "29_WFP_Chad_keep_set_to_missing.do", "29_WFP_Chad_keep_set_to_missing.R", "30_WFP_Chad_fix_coping_2019.do"),
+                     "29_WFP_Chad_keep_set_to_missing.do", "29_WFP_Chad_keep_set_to_missing.R", "30_WFP_Chad_fix_coping_2019.do",
+                     "31_WFP_Chad_fix_area_quantity_units.do"),
                    function(f) hash_row(file.path(REPO, "merge", f), "Merge code"))),
   bind_rows(lapply(DIET_FILES, function(f) hash_row(file.path(DIR_MERGED, f), "Linked diet file (person level)"))),
   bind_rows(lapply(c("prepare_cost_data.R", "prepare_community_costs.R", "prepare_household_costs.R", "prepare_household_cost_module.R",

@@ -19,7 +19,7 @@ DIR_MERGED <- Sys.getenv("WFP_MERGED_DIR", "C:/Users/AHema/OneDrive - CGIAR/Desk
 # (merge/16), expenditure, disability, education and migration (merge/17), protection and debt (merge/18),
 # social cohesion and climate adaptation (merge/19), shock impact, programme effects, markets, accountability and
 # additions to earlier modules (merge/20), and the costs per household (merge/21, built by the scripts of costs/)
-FINAL_FILE <- "WFP_Chad_2018-2023_20261127_v15.dta"
+FINAL_FILE <- "WFP_Chad_2018-2023_20261129_v16.dta"
 OUT <- file.path(DIR_MERGED, "dataverse_deposit")
 PRIVATE <- file.path(DIR_MERGED, "dataverse_deposit_private")
 dir.create(OUT, showWarnings = FALSE); dir.create(PRIVATE, showWarnings = FALSE)
@@ -246,7 +246,7 @@ DERIVED <- c(
   AstCount = "Count of the durable goods owned. The lists differ between rounds, so counts compare only within a round (Rmd 17).",
   LvsTLU = "Camels x1 + cattle x0.7 + horses x0.8 + donkeys x0.5 + pigs x0.2 + sheep and goats x0.1 + poultry x0.01, from the counts before top-coding (Rmd 17).",
   LivIncomeSource1 = "2019 to 2021 PDM: 13-source list recoded to the 15-source list of later rounds; 2019 text answers matched to codes (Rmd 18).",
-  AgrAreaCultivated = "2022 and 2023: no unit recorded, taken as hectares. 2018 baseline: kept only where the unit is hectares or the area is 0 (Rmd 19). Same rule for the other AgrArea variables.",
+  AgrAreaCultivated = "2022 and 2023: no unit recorded, taken as hectares. 2018 baseline: kept where the unit is hectares or the area is 0 (Rmd 19), and square metres of 100 or more converted to hectares (do-file 31); smaller square-metre answers and cordes are missing. Same rule for the other AgrArea variables.",
   AgrMonthsOwnProduction = "From 2021 the question refers to the last harvest; before, to a usual year (Rmd 19).",
   ExpFoodMonthly = "The analysts' monthly total in the raw file (Rmd 20). Same for the two non-food totals.",
   ExpTotalMonthly = "Food + short-term non-food + long-term non-food, before top-coding (Rmd 20).",
@@ -276,7 +276,8 @@ for (v in grep("^ShkImp|^ShkRec", ALL, value = TRUE)) DERIVED[v] <- "Located by 
 for (v in grep("^Shk.*_raw$", ALL, value = TRUE)) DERIVED[v] <- "2021 annual only: the raw answer of every household, unchanged (impact: 5 don't know, 6 refused). Most households that answered did not have the shock in the last 12 months; use the variable without _raw for shock impact (do-file 29)."
 for (v in grep("^EffDirection_", ALL, value = TRUE)) DERIVED[v] <- "Asked only for the areas the household selected in the matching EffChanged variable (Rmd 29)."
 for (v in grep("^Mkt(AccessDifficult|SoldProduce)$|^Aap(AssistanceReceived3m|Satisfied|KnowHowSelected|ToldEntitlement|ToldProgrammeEnd|KnowHowToContact|TreatedWithRespect|DignifiedSites)$", ALL, value = TRUE)) DERIVED[v] <- "1 No, 2 Yes in 2022 and 0/1 in 2023: recoded to 0 = No, 1 = Yes (Rmds 30 and 31)."
-for (v in c("CrpHarvestUnit", "CrpSoldUnit")) DERIVED[v] <- "One unit per household for all crops. Codes put on one list; the 2022 annual codes carry area labels and are kept apart (71 to 73). Non-kg codes look unreliable: compare quantities in kg only (Rmd 33)."
+for (v in c("CrpHarvestUnit", "CrpSoldUnit")) DERIVED[v] <- "One unit per household for all crops. Codes put on one list; the 2022 annual codes carry area labels and are kept apart (71 to 73). Non-kg codes look unreliable: use CrpHarvestUnitKg and CrpSoldUnitKg to compare quantities in kg (Rmd 33)."
+for (v in c("CrpHarvestUnitKg", "CrpSoldUnitKg")) DERIVED[v] <- "1 recorded in kg; 2 recorded under another code but read as kg (2023 PDM tonnes and grams, 2022 annual area-labelled codes), as their quantities and millet yields match the kg answers; 0 another unit (do-file 31)."
 for (v in grep("^CrpArea_|^CrpPostHarvestLoss$", ALL, value = TRUE)) DERIVED[v] <- "No unit recorded in any round. Negative values set to missing (Rmd 33). Not comparable with the AgrArea variables."
 for (v in grep("^CrpHarvest_[A-Z]|^CrpSold_[A-Z]", ALL, value = TRUE)) DERIVED[v] <- "As reported, in the unit of CrpHarvestUnit or CrpSoldUnit, never converted. 567 households sell more kg of a crop than they harvested (Rmd 33)."
 DERIVED["CrpGardeningMonths"] <- "Values above 12 (264 households, up to 2,000,000) and negative values set to missing (Rmd 33)."

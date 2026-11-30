@@ -249,7 +249,7 @@ ok("attention: serious point on a round with a known defect", { rid <- d$flags$r
 ok("attention: 2019 Annual coping is no longer a point to watch", stopifnot(!any(vapply(attention_points(d, "R02", "m"), function(p) p$level == "watch" && grepl("Livelihood coping", p$title), TRUE))))
 
 section("Figures against an independent recomputation from the merged file")
-merged_path <- file.path(Sys.getenv("WFP_MERGED_DIR", "C:/Users/AHema/OneDrive - CGIAR/Desktop/2024/WFP/CBA - Chad/data"), "WFP_Chad_2018-2023_20261127_v15.dta")
+merged_path <- file.path(Sys.getenv("WFP_MERGED_DIR", "C:/Users/AHema/OneDrive - CGIAR/Desktop/2024/WFP/CBA - Chad/data"), "WFP_Chad_2018-2023_20261129_v16.dta")
 if (file.exists(merged_path) && !demo_mode()) {
   x <- haven::zap_labels(haven::read_dta(merged_path))
   x$rid <- sprintf("R%02d", x$ROUND)
@@ -321,6 +321,10 @@ if (file.exists(merged_path) && !demo_mode()) {
   crops <- sub("^CrpHarvest_", "", grep("^CrpHarvest_", names(x), value = TRUE))
   ok("claim: crop units (2022 Annual area codes, 61 unlabelled in 2021 Annual)", stopifnot(sum(x$CrpHarvestUnit %in% 71:73) == 1478, all(x$rid[x$CrpHarvestUnit %in% 71:73] == "R08"),
     sum(x$CrpHarvestUnit %in% 6) == 61, all(x$CrpHarvestUnit[x$rid %in% c("R09", "R10")] %in% c(1, 3, 4, NA))))
+  ok("claim: do-file 31 converts 466 square-metre areas and reads 1,784 households' quantities as kg", stopifnot(
+     sum(vapply(c("AgrAreaCultivated", "AgrAreaFoodCrops", "AgrAreaCashCrops", "AgrAreaGardening", "AgrAreaOwned"), function(a) sum(x$rid == "R01" & x[[paste0(a, "Unit")]] %in% 2 & x[[paste0(a, "Reported")]] >= 100 & !is.na(x[[a]]), na.rm = TRUE), 0)) == 466,
+     sum(x$CrpHarvestUnitKg == 2, na.rm = TRUE) == 1784, sum(x$CrpHarvestUnitKg == 1, na.rm = TRUE) == 6188, all(x$rid[x$CrpHarvestUnitKg %in% 2] %in% c("R08", "R09")),
+     d$checks$status[d$checks$check == "Do-file 31 converts the 2018 square metres and marks the kg crop quantities"] == "pass"))
   ok("claim: 216 households with a crop area above 100, up to 40,000", {
     a <- as.matrix(x[, paste0("CrpArea_", crops)]); stopifnot(sum(rowSums(a > 100, na.rm = TRUE) > 0) == 216, max(a, na.rm = TRUE) == 40000) })
   ok("claim: 567 households sell more kg than they harvest (144/204/219)", {
